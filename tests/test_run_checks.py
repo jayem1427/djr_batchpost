@@ -76,7 +76,7 @@ def test_manual_nc_is_not_reported(env):
     other = env.op("Stop", hasToolpath=False)
     other.tool = None
     result, err = env.post([env.setup("A", [env.op("Face"), manual, other])])
-    assert env.prompts == [] and env.posts
+    assert err is None and result and env.prompts == []
 
 
 # --- 12. NC Program creation ------------------------------------------------------
