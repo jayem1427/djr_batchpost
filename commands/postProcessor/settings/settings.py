@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 
@@ -87,16 +88,13 @@ class Settings(Constants, metaclass=_SettingsMeta):
         # Document does not have valid settings, get defaults
         if not cls._default:
             # Haven't read the settings file yet
-            file = None
-            path = cls._getPath()
-            if path.exists() and path.is_file():
-                    with open(path) as file:
-                        cls._default = json.load(file)
-                    if cls._default[Constants.VERSION] != config.SETTINGS_VERSION:
-                        cls.Update(Settings._defaultSettings, cls._default)
-            else:
+            stored = cls._readDefaults()
+            if stored is None:
                 cls._default = dict(Settings._defaultSettings)
                 cls._fMustSave = True
+            else:
+                cls.Update(Settings._defaultSettings, stored)
+                cls._default = stored
         
         if documentItems:
             # Settings from an older settings version: keep the document's
@@ -109,28 +107,51 @@ class Settings(Constants, metaclass=_SettingsMeta):
             cls._items = dict(cls._default)
 
     @classmethod
+    def _readDefaults(cls):
+        """The stored defaults, or None. A damaged file is kept as ``.bad``."""
+        path = cls._getPath()
+        if not path.is_file():
+            return None
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            stored = None
+        except OSError:
+            return None
+        if isinstance(stored, dict) and stored:
+            return stored
+        try:
+            os.replace(path, path.with_name(path.name + ".bad"))
+        except OSError:
+            pass
+        return None
+
+    @classmethod
+    def _writeDefaults(cls, values: dict) -> None:
+        path = cls._getPath()
+        temp = path.with_name(path.name + ".tmp")
+        try:
+            temp.write_text(json.dumps(values, indent=4, sort_keys=True), encoding="utf-8")
+            os.replace(temp, path)
+        except Exception:
+            try:
+                temp.unlink()
+            except OSError:
+                pass
+
+    @classmethod
     def SaveDefault(cls):
         cls._fMustSave = False
         cls._default = dict(cls._items)
-        try:
-            strSettings = json.dumps(cls._items, indent=4, sort_keys=True)
-            file = open(cls._getPath(), "w")
-            file.write(strSettings)
-            file.close()
-        except Exception:
-            pass
+        cls._writeDefaults(cls._items)
 
     @classmethod
     def Defaults(cls) -> dict:
         """The defaults for new documents (read from the file if needed)."""
         if not cls._default:
-            path = cls._getPath()
-            try:
-                with open(path) as file:
-                    cls._default = json.load(file)
-                cls.Update(Settings._defaultSettings, cls._default)
-            except Exception:
-                cls._default = dict(Settings._defaultSettings)
+            stored = cls._readDefaults() or {}
+            cls.Update(Settings._defaultSettings, stored)
+            cls._default = stored
         return dict(cls._default)
 
     @classmethod
@@ -140,11 +161,7 @@ class Settings(Constants, metaclass=_SettingsMeta):
         defaults = cls.Defaults()
         defaults.update(changes)
         cls._default = defaults
-        try:
-            with open(cls._getPath(), "w") as file:
-                file.write(json.dumps(defaults, indent=4, sort_keys=True))
-        except Exception:
-            pass
+        cls._writeDefaults(defaults)
 
     @classmethod
     def Save(cls, attr: Attributes):
