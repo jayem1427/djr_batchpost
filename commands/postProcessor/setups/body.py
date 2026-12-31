@@ -11,9 +11,9 @@ class SetupsBody():
     def WriteBody(cls):
 
         fileName = None
-        firstSetup: Optional[Setup] = None
+        firstSetup: Optional[Setup] = None  # the reference the A angles are measured from
         rotationAngle: float = 0
-        currentRotationAngle: float = None
+        currentRotationAngle: float = None  # only advanced by setups that write a body
         preserveRotation: bool = False
         
         setup: Setup
@@ -41,9 +41,18 @@ class SetupsBody():
             if Settings(Settings.NUMERIC_NAME):
                 fileName = setup._operations.fileName 
 
-    def _getRotation(setup: Setup, firstSetup: Optional[Setup], currentRotation: Optional[float]) -> Tuple[float, Optional[float], bool]:
+    @staticmethod
+    def _writesBody(setup: Setup) -> bool:
+        operations = setup._operations
+        return operations is not None and any(operation.hasBody for operation in operations)
+
+    @classmethod
+    def _getRotation(cls, setup: Setup, firstSetup: Optional[Setup], currentRotation: Optional[float]) -> Tuple[float, Optional[float], bool]:
         newRotation = None
         if Settings(Settings.ROTATE_A_AXIS): # Calculate the rotation between the setups
+            if not cls._writesBody(setup):
+                # Nothing is written, so the machine doesn't turn for it.
+                return currentRotation, None, False
             angle = 0 if firstSetup is None else setup.GetRotationAroundXAxisRelativeToDeg(firstSetup)
             newRotation = None if angle == currentRotation else angle
             currentRotation = angle
