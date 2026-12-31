@@ -33,7 +33,7 @@ It also helps on paid Fusion:
 1. **Install.** Download `djr_batchpost-vX.Y.Z.zip` from the [latest release](https://github.com/jayem1427/djr_batchpost/releases/latest) and unzip it. You get a folder named `djr_batchpost`.
 2. In Fusion, open **Utilities → Add-Ins → Scripts and Add-Ins**, click **+ → Script or add-in from device**, and pick that `djr_batchpost` folder. Click **Run** and tick **Run on startup**.
 3. **Pick your post-processor once:** in the Manufacture workspace, open **Utilities → Add-Ins → Configure DJR Batch Post**. (If your own post library holds exactly one post, it's picked automatically.)
-4. **Right-click a setup → Post Combined (DJR)**, or click **Post Combined** in the toolbar. Check the file name and folder, click **Post**, and you get G-code.
+4. **Right-click a setup, folder or operation → Post Combined (DJR)**, or click **Post Combined** in the toolbar. Check the file name and folder, click **Post**, and you get G-code.
 
 > [!IMPORTANT]
 > The add-in folder **must** be named `djr_batchpost`, because Fusion looks for `djr_batchpost/djr_batchpost.py`. If you clone with git, clone into that folder name (see [Install from source](#install-from-source)).
@@ -45,24 +45,26 @@ Both buttons are in the **Actions** panel of the Manufacture workspace, next to 
 | | Button | What it does |
 |---|---|---|
 | <img src="resources/branding/icon.svg" width="32"> | **DJR Batch Post** | Opens the full dialog. Here you choose the NC Program, setups, grouping, G-code options and output. Your choices are saved in the document. |
-| <img src="resources/branding/icon-quick.svg" width="32"> | **Post Combined** | Opens a small dialog (File, **Browse…**, **Post options…**, then **Post** / **Cancel**) and writes **one combined file**. Uses the G-code options last saved by the full dialog. |
-| | **Right-click a setup → Post Combined (DJR)** | Same as Post Combined, but posts exactly the setup(s) you right-clicked. **One setup is written to a file named after the setup** (e.g. `Top side.ngc`). Several setups go into the NC Program's file name. |
+| <img src="resources/branding/icon-quick.svg" width="32"> | **Post Combined** | Opens a small dialog that lists what will be posted, then writes **one combined file**. Uses the G-code options last saved by the full dialog. |
+| | **Right-click → Post Combined (DJR)** | Same as Post Combined, but posts exactly the setups, folders or operations you right-clicked. |
 
 <p align="center">
   <img src="resources/readme/right-click-post-combined.png" alt="Right-click a setup in the CAM browser and choose Post Combined (DJR)" width="720">
 </p>
 
-**Which setups does Post Combined post?** If you have setups selected in the CAM browser, only those (Ctrl/Cmd-click to select several). With nothing selected, it posts every setup that isn't suppressed or in error.
+**What does Post Combined post?** The setups, folders and operations selected in the CAM browser (Ctrl/Cmd-click to select several). With nothing selected, every setup that isn't suppressed or in error. Picked operations are posted in the setup's order, not the order you clicked them. Only their toolpaths are generated and checked, and the file ends the way the last picked operation ends.
 
 **The Post Combined dialog**
 
-- **File** is the folder and name in one line, without the extension (shown next to it, from your post). It's pre-filled: one right-clicked setup → the setup's name; otherwise the NC Program's file name, or the document name (`Bracket v12` → `Bracket`). Edit it, or use **Browse…** for the Save As window. A folder that doesn't exist yet is created. Spaces are kept; characters Windows doesn't allow become `_`.
-- **Post** is greyed out until the File line has a folder and a name. **Cancel** posts nothing.
+- **The list at the top** shows every operation that will be posted, in order, and names anything you picked that won't be. If the operations change before you click Post, nothing is posted and you're told.
+- **File name** is pre-filled: a whole setup → the setup's name; one operation → its name; part of a setup → `Top side - 2 ops`, so it isn't aimed at the full program's file. Otherwise it's the NC Program's file name, or the document name (`Bracket v12` → `Bracket`). The extension comes from your post. Spaces are kept; characters Windows doesn't allow become `_`.
+- **Folder**: type a full path or use **Browse…**. A folder that doesn't exist yet is created.
+- **Post** is greyed out until there is a file name and a full folder path. **Cancel** posts nothing.
 - The name and folder apply to this post only; an existing NC Program's own settings aren't changed. The folder is remembered as the default for next time.
 
 **Which NC Program is used?** If the document has an NC Program with a post-processor, that one, with its post settings. If not, Post Combined creates a **temporary** NC Program with the post chosen in *Configure DJR Batch Post* (or from your last successful post), posts, and **deletes it again**, so nothing is left in your CAM browser.
 
-**Changing post settings (e.g. 4th axis):** click **Post options…** in the dialog. If the document has no NC Program yet, one called *DJR Batch Post* is created and **kept**. The NC Program is selected in the browser: close the dialog, double-click it (or right-click → Edit) to change its post settings in Fusion's own NC Program window, then post again. From then on every post in that document uses it.
+**Changing post settings (e.g. 4th axis):** click **Edit…** next to NC Program in the dialog. Fusion's own NC Program window opens, and when you close it the dialog comes back with the same operations. If the document has no NC Program yet, one called *DJR Batch Post* is created and **kept**, and every later post in that document uses it. If Fusion's window can't be opened, the NC Program is selected in the browser so you can double-click it.
 
 The post is remembered in `commands/postProcessor/settings/remembered_post.json` inside the add-in folder; your own post libraries (Local, Cloud, Network) are searched before Fusion's built-in posts, and a remembered post that can't be found is reported rather than guessed.
 

@@ -14,16 +14,16 @@ CMD_ID = f'{COMPANY_NAME}_{ADDIN_NAME}_postProcessorDialog'
 CMD_NAME = 'DJR Batch Post'
 CMD_DESCRIPTION = 'Batch post-process Fusion CAM operations into one or more G-code files, with optional rapid restoration, multi-setup merge, and A-axis rotation.'
 
-# One-click combined post (no dialog)
+# Combined post with a small dialog
 QUICK_CMD_ID = f'{COMPANY_NAME}_{ADDIN_NAME}_postCombined'
 QUICK_CMD_NAME = 'Post Combined'
-QUICK_CMD_DESCRIPTION = ('One click: post every operation in the selected setups (or all setups) into one combined G-code file, '
-                         'using the NC Program, output folder and options last used in DJR Batch Post.')
+QUICK_CMD_DESCRIPTION = ('Post the setups, folders or operations selected in the browser (or all setups) into one combined G-code file, '
+                         'using the NC Program and options last used in DJR Batch Post.')
 
-# Same action from a setup's right-click menu (posts the right-clicked setups)
+# Same action from the right-click menu of a setup, folder or operation
 QUICK_CTX_CMD_ID = f'{COMPANY_NAME}_{ADDIN_NAME}_postCombinedSetup'
 QUICK_CTX_CMD_NAME = 'Post Combined (DJR)'
-QUICK_CTX_CMD_DESCRIPTION = 'Post the right-clicked setup(s) into one G-code file. One setup is named after the setup.'
+QUICK_CTX_CMD_DESCRIPTION = 'Post the selected setups, folders or operations into one G-code file.'
 
 # Configure dialog (post processor, output folder, defaults)
 CONFIG_CMD_ID = f'{COMPANY_NAME}_{ADDIN_NAME}_configure'

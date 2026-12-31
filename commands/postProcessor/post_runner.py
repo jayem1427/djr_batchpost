@@ -129,11 +129,12 @@ def ask_clear(ui, folder: Path, count: int) -> bool:
 
 def confirm_setups(ui) -> bool:
     """
-    Generate the selected setups' toolpaths, then report what would be left
-    out or is broken. Returns False if nothing should be posted.
+    Generate the toolpaths that will be posted, then report what would be left
+    out or is broken. When only some operations of a setup were picked, only
+    those are generated and checked. Returns False if nothing should be posted.
     """
     for setup in Setups.selected:
-        Programs.CheckAndGenerateToolpath(setup._setup)
+        setup.GenerateToolpaths()
     Setups.RefreshState()
 
     listing = "".join(f"<li>{escape(name)}: {Strings(reason)}</li>" for name, reason in Setups.excluded())
@@ -147,7 +148,7 @@ def confirm_setups(ui) -> bool:
         return False
 
     broken = [f"<li>{escape(setup.name)}: {escape(name)}</li>"
-              for setup in Setups.selected for name in _broken_operations(setup._setup)]
+              for setup in Setups.selected for name in _broken_operations(setup.operations)]
     if broken and not _ask_continue(ui, Strings("These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.").format(operations="".join(broken))):
         return False
 
@@ -161,7 +162,7 @@ def _tool_number_clashes(setups) -> list:
     """(number, [tool, ...]) for each number used by more than one tool."""
     seen: dict = {}
     for setup in setups:
-        for operation in getattr(setup._setup, "allOperations", []):
+        for operation in setup.operations:
             try:
                 if operation.isSuppressed or not operation.hasToolpath or operation.tool is None:
                     continue
@@ -177,11 +178,11 @@ def _tool_number_clashes(setups) -> list:
     return [(number, list(tools.values())) for number, tools in sorted(seen.items()) if len(tools) > 1]
 
 
-def _broken_operations(setup) -> list:
+def _broken_operations(operations) -> list:
     """Names of unsuppressed toolpath operations that failed to generate.
     Manual NC entries have no tool or toolpath and are left alone."""
     names = []
-    for operation in getattr(setup, "allOperations", []):
+    for operation in operations:
         try:
             if operation.isSuppressed:
                 continue

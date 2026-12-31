@@ -13,7 +13,7 @@ from . import post_memory
 from .parameters import Parameters
 from ...lib.fusionAddInUtils.general_utils import Utils
 
-AUTO_PROGRAM_NAME = "DJR Batch Post"            # kept: created by "Post options..."
+AUTO_PROGRAM_NAME = "DJR Batch Post"            # kept: created by "Edit..."
 TEMP_PROGRAM_NAME = "DJR Batch Post (temporary)"  # deleted after each post
 
 
@@ -54,6 +54,13 @@ def resolve_post() -> tuple[Optional[object], dict]:
     return post_memory.only_post(library, _location_urls(library, _USER_LOCATIONS)), {}
 
 
+def post_file_name(post) -> str:
+    """File name of a post in your own libraries, else its description."""
+    library = _post_library()
+    return post_memory.find_file_name(library, _location_urls(library, _USER_LOCATIONS), post) \
+        or getattr(post, "description", "") or "?"
+
+
 def _set(params, name: str, value) -> None:
     param = params.itemByName(name)
     if param is not None and param.value is not None:
@@ -66,7 +73,8 @@ def create_program(cam: adsk.cam.CAM, post, info: dict, file_name: str, display_
     ncInput.displayName = display_name
     params = ncInput.parameters
     if info.get("outputFolder"):
-        _set(params, Parameters.OUTPUT_FOLDER, info["outputFolder"])
+        # Fusion fails to evaluate a folder written with backslashes; use forward slashes.
+        _set(params, Parameters.OUTPUT_FOLDER, str(info["outputFolder"]).replace("\\", "/"))
     if file_name:
         _set(params, Parameters.FILE_NAME, file_name)
     _set(params, Parameters.OPEN_IN_EDITOR, False)

@@ -4,7 +4,7 @@ post, so a document without an NC Program can get one automatically.
 
 PostConfiguration objects have no URL, so a post is remembered by its
 description + vendor + extension and found again by searching the post
-libraries. Nothing in here imports ``adsk``; library objects are passed in.
+libraries. The library lists URLs separately, which gives the file name. Nothing in here imports ``adsk``; library objects are passed in.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def describe_post(post_configuration, output_folder: Optional[str] = None) -> di
         "extension": getattr(post_configuration, "extension", "") or "",
     }
     if output_folder:
-        info["outputFolder"] = str(output_folder)
+        info["outputFolder"] = str(output_folder).replace("\\", "/")
     return info
 
 
@@ -102,6 +102,31 @@ def find_post(library, root_urls: Iterable, info: dict):
         if matches(post, info):
             return post
     return None
+
+
+def file_name_from_url(url) -> str:
+    """'user://shop/linuxcnc.cps' -> 'linuxcnc.cps' ('' if there is none)."""
+    from urllib.parse import unquote
+    return unquote(str(url or "").replace("\\", "/").rsplit("/", 1)[-1])
+
+
+def find_file_name(library, root_urls: Iterable, post) -> str:
+    """File name of ``post`` in the libraries. '' when it isn't found, or when
+    several files match its description and naming one would be a guess."""
+    wanted = describe_post(post)
+    names = set()
+    queue = [(url, 0) for url in root_urls if url is not None]
+    while queue and len(queue) < _MAX_FOLDERS:
+        url, depth = queue.pop(0)
+        try:
+            for asset in library.childAssetURLs(url) or []:
+                if matches(library.postConfigurationAtURL(asset), wanted):
+                    names.add(file_name_from_url(asset.toString()))
+            if depth < _MAX_DEPTH:
+                queue.extend((folder, depth + 1) for folder in library.childFolderURLs(url) or [])
+        except Exception:
+            continue  # a library that is offline or not supported
+    return names.pop() if len(names) == 1 else ""
 
 
 def only_post(library, root_urls: Iterable):

@@ -298,3 +298,9 @@ class TestUncOutputFolder:
         value = unc_output_folder_value(r"\\server\share\nc")
         assert value is not None
         assert value.startswith(r"\\\\")
+
+
+def test_park_call_belongs_to_the_end_run():
+    from batch_post.commands.postProcessor.gcode_helpers import is_park_call_line
+    assert is_park_call_line("o<park_after_job> call")
+    assert not is_park_call_line("o<probe_z> call")

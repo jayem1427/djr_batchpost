@@ -10,6 +10,7 @@ class Parameters:
     OPEN_IN_EDITOR: Final = 'nc_program_openInEditor'
     OUTPUT_FOLDER: Final  = 'nc_program_output_folder'
     NAME: Final           = 'nc_program_name'
+    POST: Final           = 'nc_program_post'  # library URL, e.g. user://my-post.cps
     EXTENSION: Final      = 'nc_program_nc_extension'
 
     def Get(self, name: str):

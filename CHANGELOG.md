@@ -22,9 +22,13 @@ A safety release: a full review of how operations are merged, how rapids are res
 - Two setups or operations with the same name no longer overwrite each other's file.
 - *Clear output folder* asks first and refuses drive roots, your home folder, Desktop, Documents, Downloads and the add-in's own folder.
 - You are told before posting about setups that will be left out, operations with an error or no toolpath, and **different tools that share a tool number**.
+- The remembered output folder is written with forward slashes, because Fusion can fail on backslashes.
 - Damaged settings are set aside as `.bad` instead of being lost. Characters such as ° and Ø survive in comments.
 
 ### New
+- **Post only what you select.** Post Combined (toolbar and right-click) now takes setups, folders and single operations. The file name of a partial post is different from the full program's.
+- **New Post Combined dialog.** It lists every operation that will be posted, and has separate *File name* and *Folder* fields. **Edit…** opens Fusion's NC Program window and comes back; it replaces *Post options…*. If the operations change while the dialog is open, nothing is posted.
+- One logo on every button, with a gear on the settings ones.
 - With *Restore rapid moves* off, the result says how many link moves are at cutting feed, and every file's header records the setting ([#8](https://github.com/jayem1427/djr_batchpost/issues/8)). It is still off by default.
 
 ## v1.4.0 — 2026-11-26

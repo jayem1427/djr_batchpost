@@ -110,6 +110,12 @@ class Program():
         return self._program.postConfiguration.description if self.hasPostProcessor else Strings("<no post processor selected>")
     
     @property
+    def postFileName(self) -> str:
+        """The post's file name (linuxcnc.cps), or its description if unknown."""
+        from .post_memory import file_name_from_url
+        return file_name_from_url(self.Parameters.Get(Parameters.POST)) or self.postProcessorDescription
+
+    @property
     def fileName(self):
         """Returns the file name of the NCProgram."""
         return self.Parameters.Get(Parameters.FILE_NAME)

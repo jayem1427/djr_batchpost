@@ -87,7 +87,10 @@ def install(posts_log: list):
     class MarkingMenuEventHandler:
         pass
 
-    for cls in (CommandCreatedEventHandler, CommandEventHandler, InputChangedEventHandler, ValidateInputsEventHandler, MarkingMenuEventHandler):
+    class ApplicationCommandEventHandler:
+        pass
+
+    for cls in (ApplicationCommandEventHandler, CommandCreatedEventHandler, CommandEventHandler, InputChangedEventHandler, ValidateInputsEventHandler, MarkingMenuEventHandler):
         setattr(core, cls.__name__, cls)
 
     def make_event(handler_type_name):
@@ -175,6 +178,17 @@ def install(posts_log: list):
             self.id, self.name, self.value = id_, name, value
             self.formattedText = kw.get("text", "")
             self.isVisible = True
+            self.isValueError = False
+
+    class Table(Input):
+        def __init__(self, id_, name):
+            super().__init__(id_, name)
+            self.commandInputs = CommandInputs()
+            self.cells = {}
+
+        def addCommandInput(self, inp, row, column):
+            assert (row, column) not in self.cells, "two inputs in one cell"
+            self.cells[(row, column)] = inp
 
     class CommandInputs:
         def __init__(self):
@@ -196,6 +210,9 @@ def install(posts_log: list):
         def addBoolValueInput(self, id_, name, isCheckBox, resourceFolder="", initialValue=False):
             return self._add(Input(id_, name, initialValue))
 
+        def addTableCommandInput(self, id_, name, columns, ratio):
+            return self._add(Table(id_, name))
+
         @property
         def count(self):
             return len(self._items)
@@ -212,6 +229,21 @@ def install(posts_log: list):
         def setDialogInitialSize(self, w, h):
             pass
 
+        setDialogMinimumSize = setDialogInitialSize
+
+    class ActiveSelections:
+        def __init__(self):
+            self.items = []
+
+        def __iter__(self):
+            return iter([types.SimpleNamespace(entity=e) for e in self.items])
+
+        def clear(self):
+            self.items.clear()
+
+        def add(self, entity):
+            self.items.append(entity)
+
     class UI:
         instance = None
 
@@ -226,9 +258,8 @@ def install(posts_log: list):
             self.markingMenuDisplaying = make_event("MarkingMenuEventHandler")
             self.dialog_hook = None
             self.last_command = None
-            self.activeSelections = types.SimpleNamespace(items=[])
-            self.activeSelections.clear = lambda: self.activeSelections.items.clear()
-            self.activeSelections.add = lambda e: self.activeSelections.items.append(e)
+            self.activeSelections = ActiveSelections()
+            self.commandTerminated = make_event("ApplicationCommandEventHandler")
 
         def right_click(self, entities):
             """Fire markingMenuDisplaying and return the linear menu's control ids."""
@@ -267,9 +298,19 @@ def install(posts_log: list):
                 cmd.execute.fire(types.SimpleNamespace(command=cmd))
             cmd.destroy.fire(types.SimpleNamespace(command=cmd))
 
+        @staticmethod
+        def find(cmd, input_id):
+            """An input in the dialog, whether or not it sits in a table."""
+            for inp in cmd.commandInputs._items.values():
+                if inp.id == input_id:
+                    return inp
+                if isinstance(inp, Table) and inp.commandInputs.itemById(input_id):
+                    return inp.commandInputs.itemById(input_id)
+            return None
+
         def click(self, cmd, input_id):
             """User clicks a button input inside an open dialog."""
-            inp = cmd.commandInputs.itemById(input_id)
+            inp = self.find(cmd, input_id)
             inp.value = True
             cmd.inputChanged.fire(types.SimpleNamespace(input=inp, inputs=cmd.commandInputs))
 
@@ -312,8 +353,13 @@ def install(posts_log: list):
             self.description = desc
 
     class Op:
+        objectType = 'adsk::cam::Operation'
+        next_id = 1
+
         def __init__(self, name, tool):
             self.name, self.tool = name, tool
+            self.operationId = Op.next_id
+            Op.next_id += 1
             self.isSuppressed = False
             self.hasToolpath = True
 
@@ -323,7 +369,15 @@ def install(posts_log: list):
             self.isSelected, self.isSuppressed, self.hasError, self.machine = selected, False, False, None
             self.objectType = 'adsk::cam::Setup'
 
+    class Folder:
+        objectType = 'adsk::cam::CAMFolder'
+
+        def __init__(self, name, ops):
+            self.name, self.allOperations = name, ops
+
     class NCProgram:
+        objectType = 'adsk::cam::NCProgram'
+
         def __init__(self, name, out_folder, file_name):
             self.name, self.hasError, self.isSuppressed, self.hasWarning, self.warning = name, False, False, False, ""
             self.isSelected = False
@@ -336,6 +390,7 @@ def install(posts_log: list):
                 "nc_program_openInEditor": True,
                 "nc_program_output_folder": str(out_folder),
                 "nc_program_name": name,
+                "nc_program_post": "user://shop/lemontart.cps",
                 "nc_program_nc_extension": ".ngc",
             })
 
@@ -386,8 +441,10 @@ def install(posts_log: list):
     class CAMProduct:
         def __init__(self, programs, setups):
             self.ncPrograms, self.setups = NCPrograms(programs), setups
+            self.checked = []  # names of the items whose toolpaths were checked
 
-        def checkToolpath(self, setup):
+        def checkToolpath(self, item):
+            self.checked.append(item.name)
             return True
 
     class Document:
@@ -437,6 +494,13 @@ def install(posts_log: list):
         def childPostConfigurations(self, url):
             return self.tree.get(url, {}).get("posts", [])
 
+        def childAssetURLs(self, url):
+            return [types.SimpleNamespace(toString=lambda u=f"{url}/post{i}.cps": u, post=p)
+                    for i, p in enumerate(self.childPostConfigurations(url))]
+
+        def postConfigurationAtURL(self, url):
+            return url.post
+
         def childFolderURLs(self, url):
             return self.tree.get(url, {}).get("folders", [])
 
@@ -452,6 +516,6 @@ def install(posts_log: list):
     DEFAULT_OUT = [Path('.')]
     adsk.core, adsk.cam = core, cam
     sys.modules.update({"adsk": adsk, "adsk.core": core, "adsk.cam": cam})
-    return types.SimpleNamespace(core=core, cam=cam, Matrix=Matrix, Tool=Tool, Op=Op, Setup=FakeSetup,
+    return types.SimpleNamespace(core=core, cam=cam, Matrix=Matrix, Tool=Tool, Op=Op, Setup=FakeSetup, Folder=Folder,
                                  NCProgram=NCProgram, CAMProduct=CAMProduct, Document=Document, POST_LIBRARY=POST_LIBRARY, DEFAULT_OUT=DEFAULT_OUT,
                                  Application=Application)
