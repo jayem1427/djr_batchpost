@@ -6,7 +6,7 @@ from ...gcode_helpers import filter_merged_source_line, format_comment
 class OperationTail():
     def WriteTail(self, fileHandler: TextIO):
 
-        with self._tempFilePath.open(FileModes.READ) as operationFile:
+        with self._tempFilePath.open(FileModes.READ, encoding="utf-8", errors="replace") as operationFile:
             # Without a tail there's nothing to write (row >= -1 would copy the whole file).
             line = operationFile.readline() if self._tailStartLine != -1 else ""
             row = 0

@@ -52,7 +52,7 @@ class OperationParser(Line):
         # file is guaranteed complete.
         #endregion
         
-        with filePath.open("r") as operationFile:
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
             line = operationFile.readline()
             self._toolCommentLine = -1
             self._tailStartLine = -1
@@ -80,7 +80,7 @@ class OperationParser(Line):
         Without a body nothing from this file is written, apart from a header.
         Dropping an operation that has motion must never happen silently.
         """
-        with filePath.open("r") as operationFile:
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
             for line in operationFile:
                 if OperationParser._MOTION_RE.search(strip_inline_comments(line)):
                     raise Exception(

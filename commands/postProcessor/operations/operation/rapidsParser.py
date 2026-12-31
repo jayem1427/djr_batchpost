@@ -408,6 +408,9 @@ class RapidsParser:
             feed, before = row[cls.K_LOCAL_FEED], row[cls.K_FEED_BEFORE]
             return feed is not None and before is not None and feed != before
 
+        def _slower(row) -> bool:
+            return _differentFeed(row) and row[cls.K_LOCAL_FEED] < row[cls.K_FEED_BEFORE]
+
         segments = []
         protected = set()   # middle lines of candidates that pass the level and approach rules
         i = 0
@@ -446,7 +449,7 @@ class RapidsParser:
             following = _nextMotion(end[cls.K_IDX])
             endIsRapid = (following is not None
                           and cls._isZOnlyDown(following, True)
-                          and _differentFeed(following)
+                          and _slower(following)
                           and not _differentFeed(end))
             segments.append(cls._linkSegment(
                 start, middle, end, endIsRapid, travelZ, reasons, roundDecimals))
@@ -549,7 +552,7 @@ class RapidsParser:
 
         Entry: right after a G0 move, a run of Z-only G1 descents. The first
         one carries the stand-in "rapid" feed. The run is a rapid up to the
-        last line before a line that sets a *different* F (the real plunge),
+        last line before a line that sets a *slower* F (the real plunge),
         and only if the tool then moves in XY (or along an arc) before it
         rises or rapids away. Otherwise it may be a hole whose feed changes
         part-way, and nothing is converted.
@@ -604,8 +607,9 @@ class RapidsParser:
                 if cls._isZOnlyDown(row, True):
                     feed = row[cls.K_LOCAL_FEED]
                     if feed is not None and feed != entryFeed:
-                        # The real plunge: everything before it was rapid.
-                        pendingEntry = entryRun
+                        # The real plunge is slower, so everything before it
+                        # was rapid. A faster one means the first was a feed.
+                        pendingEntry = entryRun if feed < entryFeed else None
                         entryRun = None
                     else:
                         entryRun.append(row)

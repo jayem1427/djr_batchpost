@@ -46,7 +46,7 @@ class OperationBody(Line):
             has_native_rotation=self._rotationLine != -1,
             rotation_angle=rotationAngle,
         )
-        with self._tempFilePath.open(FileModes.READ) as operationFile:
+        with self._tempFilePath.open(FileModes.READ, encoding="utf-8", errors="replace") as operationFile:
             lines = operationFile.readlines()
         self._inch = any(self._hasWord(line, "G", 20) for line in lines)
 

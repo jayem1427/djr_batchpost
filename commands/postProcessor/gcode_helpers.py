@@ -286,6 +286,26 @@ def find_posted_output(expected: Path, *, before: set[Path] | None = None) -> Pa
     return None
 
 
+def normalize_encoding(path: Path) -> None:
+    """
+    Rewrite a posted file as UTF-8 if it isn't already.
+
+    Comments may hold characters such as a degree or diameter sign. Everything
+    after this step reads and writes UTF-8, whatever Windows' own code page is.
+    """
+    data = path.read_bytes()
+    try:
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = data.decode("utf-16")
+        else:
+            text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    encoded = text.encode("utf-8")
+    if encoded != data:
+        path.write_bytes(encoded)
+
+
 def wait_for_post_output(
     path: Path,
     *,

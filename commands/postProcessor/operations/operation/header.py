@@ -8,7 +8,7 @@ from ...gcode_helpers import filter_merged_source_line, format_comment
 
 class OperationHeader():
     def WriteHeaderStart(self, fileHandler: TextIO):
-        with self._tempFilePath.open("r") as operationFile:
+        with self._tempFilePath.open("r", encoding="utf-8", errors="replace") as operationFile:
             
             file = Path(fileHandler.name).stem
             self._lineNumber = self._writeLine(fileHandler, format_comment(file), 0)
@@ -39,7 +39,7 @@ class OperationHeader():
                 row += 1
 
     def WriteToolComment(self, fileHandler: TextIO):
-        with self._tempFilePath.open(FileModes.READ) as operationFile:
+        with self._tempFilePath.open(FileModes.READ, encoding="utf-8", errors="replace") as operationFile:
             line = operationFile.readline()
             row = 0
             while len(line) != 0:
@@ -54,7 +54,7 @@ class OperationHeader():
     def WriteHeaderEnd(self, fileHandler: TextIO):
         if self._toolCommentLine == -1:
             return  # WriteHeaderStart already wrote the whole header
-        with self._tempFilePath.open(FileModes.READ) as operationFile:
+        with self._tempFilePath.open(FileModes.READ, encoding="utf-8", errors="replace") as operationFile:
             line = operationFile.readline()
             row = 0
             while len(line) != 0:

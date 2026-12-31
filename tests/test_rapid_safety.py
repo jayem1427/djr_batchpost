@@ -15,7 +15,7 @@ install_adsk_stub()
 install_addin_package()
 
 from batch_post.commands.postProcessor import runtime_options  # noqa: E402
-from batch_post.commands.postProcessor.gcode_helpers import force_rapid_start_line  # noqa: E402
+from batch_post.commands.postProcessor.gcode_helpers import force_rapid_start_line, normalize_encoding  # noqa: E402
 from batch_post.commands.postProcessor.operations.operation.body import OperationBody  # noqa: E402
 from batch_post.commands.postProcessor.operations.operation.rapidsParser import RapidsParser as RP  # noqa: E402
 from batch_post.commands.postProcessor.settings import settings as settings_mod  # noqa: E402
@@ -244,3 +244,19 @@ def test_g0_a0_with_axes_keeps_the_axes(tmp_path):
     text = "T1 M6\nG0 A0.\nG0 X10. Y5. A0.\nG0 A0. Z40.\nG0 A0\n"
     lines = _write(tmp_path, text)
     assert lines == ["(Op)", "(Rapid restore: 0 segment[s])", "T1 M6", "G0 X10. Y5.", "G0 Z40."]
+
+
+def test_faster_second_plunge_keeps_the_first_at_feed(tmp_path):
+    text = HEAD + "G1 Z5. F200.\nZ-3. F900.\nX10. F800.\nG0 Z40.\n"
+    assert [e for e in _extras(tmp_path, text) if e[0] == "entry"] == []
+
+
+@pytest.mark.parametrize("raw", [
+    "(45\u00b0 \u00d86)\n".encode("cp1252"), "(45\u00b0 \u00d86)\n".encode("utf-8"),
+    "(45\u00b0 \u00d86)\n".encode("utf-8-sig"), "(45\u00b0 \u00d86)\n".encode("utf-16"),
+])
+def test_posted_file_is_read_as_utf8_whatever_it_was(tmp_path, raw):
+    path = tmp_path / "op.ngc"
+    path.write_bytes(raw)
+    normalize_encoding(path)
+    assert path.read_bytes() == "(45\u00b0 \u00d86)\n".encode("utf-8")

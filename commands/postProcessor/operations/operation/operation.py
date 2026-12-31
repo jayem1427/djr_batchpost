@@ -121,6 +121,7 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
         from ...gcode_helpers import (
             PostFailedError,
             find_posted_output,
+            normalize_encoding,
             snapshot_files,
             wait_for_post_output,
         )
@@ -166,4 +167,5 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
                 )
 
         find_output(self._tempFilePath)  # a .failed file can appear while the output is written
+        normalize_encoding(self._tempFilePath)
         self._parseFile(self._tempFilePath)
