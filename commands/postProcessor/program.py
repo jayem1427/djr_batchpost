@@ -9,7 +9,7 @@ from .attributes import Attributes
 from .setups.setups import Setups
 from .settings.settings import Settings
 from .parameters import Parameters
-from . import run_report
+from . import rapid_report, run_report
 from .output_writer import RunCancelled, clear_refusal, commit, safe_base_name
 
 class Program():
@@ -192,6 +192,8 @@ class Program():
                 run_report.reset()
                 Setups.PlanOutputs(staging, safe_base_name(initialFileName), self.fileExtension)
 
+                linksAtFeed = rapid_report.prepare(Setups.selected)
+
                 Setups.SetLineNumber(0)
                 Setups.WriteHeader()
                 Setups.WriteBody()
@@ -220,6 +222,7 @@ class Program():
 
                 for final in commit(pairs, initialPath, clear):
                     run_report.record(final)
+                run_report.set_links_at_feed(linksAtFeed)
                 committed = True
         finally:
             if not committed:

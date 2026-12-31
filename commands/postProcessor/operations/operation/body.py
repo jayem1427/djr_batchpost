@@ -34,11 +34,33 @@ class OperationBody(Line):
         if self._tempFilePath is None or not self._tempFilePath.exists():
             self._rapidsAnalysis = {}
             return
+        links, extras = self._findRapids()
+        self._rapidsAnalysis = RapidsParser.mergeSegments(links, extras)
+
+    def _findRapids(self) -> tuple[list, list]:
+        """Analyzed link segments and entry/exit segments of the temp file."""
         minDist = coalesce_min_distance(runtime_options.rapid_moves_minimum_distance, 20)
         links = RapidsParser.analyze(RapidsParser.parseFile(self._tempFilePath), minDist=minDist)
         # Entries/exits skip the distance rule: they're usually 10-17 mm.
         extras = RapidsParser.parseEntriesAndExits(self._tempFilePath)
-        self._rapidsAnalysis = RapidsParser.mergeSegments(links, extras)
+        return links, extras
+
+    def CountRapids(self) -> tuple[int, int]:
+        """
+        (links, entries and exits) that restoring would convert in this
+        operation. Only reads the temp file.
+        """
+        if not self.hasBody:
+            return 0, 0
+        links, extras = self._findRapids()
+        merged = RapidsParser.mergeSegments(links, extras)
+        linkStarts = {s[RapidsParser.O_START_LINE] for s in links if s[RapidsParser.KEY_IS_VALID]}
+        # WriteBody only rewrites the body lines.
+        written = [start for start in merged
+                   if start > self._bodyStartLine
+                   and (self._tailStartLine == -1 or start <= self._tailStartLine)]
+        count = sum(1 for start in written if start in linkStarts)
+        return count, len(written) - count
 
     def WriteBody(self, fileHandler: TextIO, rotationAngle: Optional[float] = None, preserveRotation: Optional[bool] = False):
         self._refreshRapidsAnalysis()

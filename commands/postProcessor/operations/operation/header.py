@@ -17,6 +17,10 @@ class OperationHeader():
                 format_comment(f"Generated with {CMD_NAME} version {PLUGIN_VERSION}"),
                 self._lineNumber,
             )
+            if self._headerNote:
+                self._lineNumber = self._writeLine(
+                    fileHandler, format_comment(self._headerNote), self._lineNumber
+                )
 
             line = operationFile.readline()
             row = 0

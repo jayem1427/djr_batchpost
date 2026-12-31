@@ -221,8 +221,14 @@ def report_success(ui, outputs: list[Path]) -> None:
     from . import auto_program
     auto_program.remember(Programs.Current)  # so new documents can get an NC Program automatically
     folder = common_folder(outputs) or Programs.Current.GetOutputFolder()
+    files = describe_outputs(outputs)
+    links = run_report.links_at_feed()
+    if links == 1:
+        files += "<p>" + Strings("1 link move is at cutting feed. Turn on Restore rapid moves to make it a rapid.")
+    elif links:
+        files += "<p>" + Strings("{count} link moves are at cutting feed. Turn on Restore rapid moves to make them rapids.").format(count=links)
     msg = Strings("Wrote {count} file(s) to:<br>{folder}<p>{files}<p>Open the folder?").format(
-        count=len(outputs), folder=str(folder), files=describe_outputs(outputs))
+        count=len(outputs), folder=str(folder), files=files)
     res = ui.messageBox(msg, config.CMD_NAME,
                         adsk.core.MessageBoxButtonTypes.YesNoButtonType,
                         adsk.core.MessageBoxIconTypes.InformationIconType)

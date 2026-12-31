@@ -36,6 +36,10 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
         self._rotationLine: int = -1
         self._tailStartLine: int = -1
         self._rapidsAnalysis: dict[int, int] = {} # line number of rapid move start -> line number of rapid move end
+        self._headerNote: Optional[str] = None  # comment for the header of the file this operation heads
+
+    def SetHeaderNote(self, note: Optional[str]):
+        self._headerNote = note
 
     def Append(self, operation: adsk.cam.Operation, index, hasTool: bool):
         self._operationsDict[index] = operation
