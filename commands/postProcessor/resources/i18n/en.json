@@ -99,6 +99,7 @@
 
       "G-code Blocks": "G-code Blocks",
       "Number of digits": "Number of digits",
+      "TOOLTIP TEXT: Number of line digits": "Digits used for each line number.",
       "TOOLTIP: Number of line digits": "The number of digits to use",
       "TOOLTIP TEXT: Numbering interval": "Specify the number of digits that the file numbering should use. So if it is set to 3, the files will be prepended by 001_, 002_ and so on.",
       "TOOLTIP: Line numbering interval": "Line numbering interval",

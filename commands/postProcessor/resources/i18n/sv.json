@@ -113,6 +113,7 @@
 
       "G-code Blocks": "G-kodsblock",
       "Number of digits": "Antal siffror",
+      "TOOLTIP TEXT: Number of line digits": "Antal siffror i varje radnummer.",
       "TOOLTIP: Number of line digits": "Antal siffror för radnummer",
       "TOOLTIP TEXT: Numbering interval": "Specify the interval between sequence numbers (e.g., 5 for 005, 010 and so on).",
       "TOOLTIP: Line numbering interval": "Intervall för radnumrering",
