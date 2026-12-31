@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from html import escape
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
@@ -75,7 +76,7 @@ def describe_outputs(paths: Sequence[Path], limit: int = 8) -> str:
     """Human-readable list of written files for the completion message."""
     names = [Path(p).name for p in paths]
     shown = names[:limit]
-    text = "<br>".join(shown)
+    text = "<br>".join(escape(name) for name in shown)
     if len(names) > limit:
         text += f"<br>… and {len(names) - limit} more"
     return text

@@ -9,3 +9,6 @@
 *.ngc
 dist/
 **/remembered_post.json
+**/*.bad
+**/settings.settings.tmp
+**/remembered_post.json.tmp

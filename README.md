@@ -85,7 +85,7 @@ merge: one header ─► tool comments ─► bodies (+ tool changes, A-axis mov
 <output folder>/<file name>.<post extension>
 ```
 
-The header of every file shows the version that wrote it: `(Generated with DJR Batch Post version 1.4.0)`.
+The header of every file shows the version that wrote it: `(Generated with DJR Batch Post version 1.5.0)`.
 
 ## Configure DJR Batch Post
 
@@ -113,7 +113,7 @@ The dialog has four tabs. Each change is saved to the document as you make it. *
 |---|---|
 | Rotate A-Axis between setups | Writes A moves between setups from their WCS orientation. |
 | Retract Y on A-axis rotation / coordinate | Optional `G53` Y retract before rotating. |
-| Restore rapid moves | Fusion Personal posts rapids as `G1`. This turns them back into `G0`: links between cuts (Z-up → XY traverse → Z-down), each operation's **entry** (the descent after a G0, up to the real plunge feed), and its **exit** (the final retract before G0/`G53`). Marked with `(Rapid movement start/end)`; the end marker restores the active feed. Each operation gets a `(Rapid restore: N segment(s))` note. |
+| Restore rapid moves | Fusion Personal posts rapids as `G1`. This turns them back into `G0`: links between cuts (Z-up → XY traverse → Z-down) that travel above every cut, each operation's **entry** (the descent after a G0, down to where the slower plunge feed starts), and its **exit** (the final retract before G0/`G53`). A move that isn't clearly safe stays at feed. The file's header says whether this was on and how many links it restored, or left at cutting feed. Marked with `(Rapid movement start/end)`; the end marker restores the active feed. Each operation gets a `(Rapid restore: N segment(s))` note. |
 | Minimum rapid move distance (mm) | Links shorter than this are ignored; entries and exits are always restored. Raise it (20–30) if facing stepovers get converted. |
 | Add line numbers | Optional N-word numbering. |
 | G-code blocks | Tool-change preamble (`M9`), end-of-program codes (`M5 M9 M30`), and header-end codes (`G20 G21`). Codes match whole words, so `M3` never matches `M30`. |
@@ -128,7 +128,7 @@ The dialog has four tabs. Each change is saved to the document as you make it. *
 | Flat file structure | For multi-file groupings, writes the files straight into the output folder instead of into subfolders (named after the file name, and per setup for the setup-and-tool and per-operation groupings). |
 | Prepend sequence number / Name must be numeric | File-naming helpers for controllers that need numbered programs. |
 | Overwrite existing files | When it's off, you're asked before a file is overwritten. |
-| Clear output folder | Empties the folder before writing. This requires Overwrite. **Post Combined never uses it.** |
+| Clear output folder | Empties the folder once the new files are ready. Asks first, and refuses folders such as Desktop or a drive root. This requires Overwrite. **Post Combined never uses it.** |
 
 ### Misc
 
@@ -167,10 +167,10 @@ The tests stub the Fusion `adsk` API, so they run anywhere. They cover the parse
 **Releasing:** bump `"version"` in `djr_batchpost.manifest` and `PLUGIN_VERSION` in `config.py`, add a section to `CHANGELOG.md`, then push a tag:
 
 ```bash
-git tag v1.4.0 && git push origin v1.4.0
+git tag v1.5.0 && git push origin v1.5.0
 ```
 
-The *Release* workflow runs the tests, builds `djr_batchpost-v1.4.0.zip` with `tools/build_release.py`, and publishes a GitHub release with the changelog section as its notes. To build the zip locally, run `python tools/build_release.py` (it writes to `dist/`).
+The *Release* workflow runs the tests, builds `djr_batchpost-v1.5.0.zip` with `tools/build_release.py`, and publishes a GitHub release with the changelog section as its notes. To build the zip locally, run `python tools/build_release.py` (it writes to `dist/`).
 
 ### Layout
 

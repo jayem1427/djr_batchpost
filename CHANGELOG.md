@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.5.0 — 2026-12-31
+
+A safety release: a full review of how operations are merged, how rapids are restored and how files are written. **Checked by tests, a simulated Fusion and about 4,900 random jobs run through a G-code interpreter, not yet in Fusion or on the machine.** Look at the first posted file in a viewer and air-cut it.
+
+### Fixed: Restore rapid moves ([#9](https://github.com/jayem1427/djr_batchpost/issues/9))
+- Some moves that touch the part could become `G0`: links that travel below the height the tool came in at, the last part of a plunge, a hole drilled with two feeds. A move is now made a rapid only when the file shows it stays clear.
+- The descent at the end of a link stays at feed unless a slower plunge follows it. Jobs get slightly fewer rapids.
+- Nothing is converted in files with `G91`, `G93`, loops, variables or rotary words on the line.
+
+### Fixed: merging ([#10](https://github.com/jayem1427/djr_batchpost/issues/10))
+- No program end, park or `M9` ending is left in the middle of the merged file, whatever the end codes look like (`M05`, commas, `M2`).
+- An operation is never dropped silently. If a posted file has motion but no recognisable start, or Fusion's post failed, posting stops and nothing is written.
+- Messages and stops (`(MSG, ...)`, `M0`) before a tool change are kept.
+- The file ends the way its last operation ends, and `M9` is added if earlier operations left coolant on.
+- A rotated 4th axis goes back to zero where the post says so. *Rotate A-Axis between setups* is refused when the post already turns A. Z always retracts before A turns.
+- Line numbers count up on every line.
+
+### Fixed: files ([#11](https://github.com/jayem1427/djr_batchpost/issues/11), [#12](https://github.com/jayem1427/djr_batchpost/issues/12))
+- Files are built in a temporary folder and moved into place together. If anything fails, the old files stay as they were.
+- Two setups or operations with the same name no longer overwrite each other's file.
+- *Clear output folder* asks first and refuses drive roots, your home folder, Desktop, Documents, Downloads and the add-in's own folder.
+- You are told before posting about setups that will be left out, operations with an error or no toolpath, and **different tools that share a tool number**.
+- Damaged settings are set aside as `.bad` instead of being lost. Characters such as ° and Ø survive in comments.
+
+### New
+- With *Restore rapid moves* off, the result says how many link moves are at cutting feed, and every file's header records the setting ([#8](https://github.com/jayem1427/djr_batchpost/issues/8)). It is still off by default.
+
 ## v1.4.0 — 2026-11-26
 
 ### New

@@ -99,6 +99,7 @@
 
       "G-code Blocks": "G-code Blocks",
       "Number of digits": "Number of digits",
+      "TOOLTIP TEXT: Number of line digits": "Digits used for each line number.",
       "TOOLTIP: Number of line digits": "The number of digits to use",
       "TOOLTIP TEXT: Numbering interval": "Specify the number of digits that the file numbering should use. So if it is set to 3, the files will be prepended by 001_, 002_ and so on.",
       "TOOLTIP: Line numbering interval": "Line numbering interval",
@@ -239,5 +240,31 @@
       "Enter a file name.": "Enter a file name.",
       "Include the folder, e.g. C:\\gcode\\part.": "Include the folder, e.g. C:\\gcode\\part.",
       "NC Program <b>{program}</b> is selected in the browser and will be used for every post in this document.<p>Close this dialog, then double-click the NC Program (or right-click > Edit) to change post settings such as the 4th axis. Post again when you're done.": "NC Program <b>{program}</b> is selected in the browser and will be used for every post in this document.<p>Close this dialog, then double-click the NC Program (or right-click > Edit) to change post settings such as the 4th axis. Post again when you're done."
-    }
+    },
+  "Safe output": {
+    "\"Name must be numeric\" is on, but the file name '{name}' is not a number. Nothing was posted.": "\"Name must be numeric\" is on, but the file name '{name}' is not a number. Nothing was posted.",
+    "Refusing to clear the output folder<br>{folder}<br>because {reason}. Nothing was posted or deleted. Choose another folder or turn off \"Clear output folder\".": "Refusing to clear the output folder<br>{folder}<br>because {reason}. Nothing was posted or deleted. Choose another folder or turn off \"Clear output folder\".",
+    "it is not a full path": "it is not a full path",
+    "it is the root of a drive": "it is the root of a drive",
+    "it is your home folder or a folder above it": "it is your home folder or a folder above it",
+    "it is your Desktop folder": "it is your Desktop folder",
+    "it is your Documents folder": "it is your Documents folder",
+    "it is your Downloads folder": "it is your Downloads folder",
+    "it is your OneDrive folder": "it is your OneDrive folder",
+    "it contains this add-in": "it contains this add-in",
+    "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.": "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.",
+    "The post already moves the A-axis in these operations. Turn off \"Rotate A-Axis between setups\" and post again. Nothing was written.": "The post already moves the A-axis in these operations. Turn off \"Rotate A-Axis between setups\" and post again. Nothing was written.",
+    "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.": "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.",
+    "This output already exists ({count} files):<br>{files}": "This output already exists ({count} files):<br>{files}",
+    "Overwrite them?": "Overwrite them?",
+    "Clear output folder is on. This deletes {count} item(s) in:<br>{folder}<p>Continue?": "Clear output folder is on. This deletes {count} item(s) in:<br>{folder}<p>Continue?",
+    "has an error": "has an error",
+    "is suppressed": "is suppressed",
+    "Nothing was posted. These setups can't be posted:<ul>{setups}</ul>": "Nothing was posted. These setups can't be posted:<ul>{setups}</ul>",
+    "These setups will NOT be posted:<ul>{setups}</ul>Continue with the others?": "These setups will NOT be posted:<ul>{setups}</ul>Continue with the others?",
+    "Different tools share a tool number:<ul>{tools}</ul>The machine will not stop to change between them. Post anyway?": "Different tools share a tool number:<ul>{tools}</ul>The machine will not stop to change between them. Post anyway?",
+    "These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.": "These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.",
+    "1 link move is at cutting feed. Turn on Restore rapid moves to make it a rapid.": "1 link move is at cutting feed. Turn on Restore rapid moves to make it a rapid.",
+    "{count} link moves are at cutting feed. Turn on Restore rapid moves to make them rapids.": "{count} link moves are at cutting feed. Turn on Restore rapid moves to make them rapids."
+  }
 }

@@ -154,16 +154,6 @@ class Utils():
         if not s:
             s = "_"
 
-        # Windows reserved names handled only in windows policy
-        if pol == "windows":
-            reserved = {
-                "CON","PRN","AUX","NUL",
-                *(f"COM{i}" for i in range(1, 10)),
-                *(f"LPT{i}" for i in range(1, 10)),
-            }
-            if s.upper() in reserved:
-                s = s + "_"
-
         # Limit total length if requested (counting extension)
         if maxLength is not None:
             ext_len = len(ext)
@@ -180,7 +170,20 @@ class Utils():
             if not ext.startswith("."):
                 ext = "." + ext
 
-        return s + ext
+        result = s + ext
+        if pol == "windows":
+            # Windows drops trailing dots/spaces, and treats a reserved device
+            # name as the device whatever extension follows it.
+            result = result.rstrip(" .") or "_"
+            stem, dot, rest = result.partition(".")
+            reserved = {
+                "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+                *(f"COM{i}" for i in range(1, 10)),
+                *(f"LPT{i}" for i in range(1, 10)),
+            }
+            if stem.rstrip(" ").upper() in reserved:
+                result = f"{stem.rstrip(' ')}_{dot}{rest}"
+        return result
     
     def maxFilenameLength(path: str = ".") -> int:
         import os

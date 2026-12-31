@@ -126,7 +126,8 @@ class TestRapidsParserDetectsRetractTraversePlunge:
         assert len(segments) >= 1
         seg = segments[0]
         assert seg["startLine"] == 5
-        assert seg["endLine"] == 7
+        # The plunge stays at feed: no slower descent follows it.
+        assert seg["endLine"] == 6
 
     def test_rejects_arc_in_middle(self):
         # parseFile aborts G2 middles when requireG1=True; analyze() still

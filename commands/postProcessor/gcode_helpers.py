@@ -19,7 +19,9 @@ def parse_code_list(raw: str | None) -> set[str]:
     """
     if not raw:
         return set()
-    return {line.strip().upper() for line in str(raw).splitlines() if line.strip()}
+    # One per line, but spaces, commas and leading zeros (M05) are accepted too.
+    return {re.sub(r"^([GM])0+(?=\d)", r"\1", token)
+            for token in re.split(r"[\s,;]+", str(raw).upper()) if token}
 
 
 def code_in_list(code: str, raw: str | None) -> bool:
@@ -40,10 +42,43 @@ def is_tail_gap_line(line: str) -> bool:
     These may appear inside an ending sequence (or after ``M30``) and must
     not cancel a trailing end-code run.
     """
-    stripped = line.strip()
-    if not stripped or is_percent_line(line):
-        return True
-    return stripped.startswith("(") and stripped.endswith(")")
+    return is_percent_line(line) or not strip_inline_comments(line).strip()
+
+
+# Comments LinuxCNC acts on; they must not be lost with the dropped header.
+_ACTIVE_COMMENT_RE = re.compile(
+    r"\(\s*(?:MSG|DEBUG|PRINT|LOG|LOGOPEN|LOGAPPEND|LOGCLOSE|PROBEOPEN|PROBECLOSE|ABORT)\b", re.IGNORECASE)
+
+
+def is_body_content(line: str) -> bool:
+    """True for code, or a comment that does something (``(MSG, ...)``)."""
+    if is_percent_line(line):
+        return False
+    return bool(strip_inline_comments(line).strip() or _ACTIVE_COMMENT_RE.search(line))
+
+
+_O_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*(?:<[^>]*>|\d+)\s*CALL\b", re.IGNORECASE)
+
+
+def is_o_call_line(line: str) -> bool:
+    """True for a LinuxCNC subroutine call, e.g. ``o<park_after_job> call``."""
+    return bool(_O_CALL_RE.match(strip_inline_comments(line)))
+
+
+_PARK_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*<[^>]*PARK[^>]*>\s*CALL\b", re.IGNORECASE)
+
+
+def is_park_call_line(line: str) -> bool:
+    """True for ``o<park_after_job> call``: part of the ending even without M9."""
+    return bool(_PARK_CALL_RE.match(strip_inline_comments(line)))
+
+
+_PROGRAM_END_RE = re.compile(r"M\s*0*(?:2|30)(?![0-9.])", re.IGNORECASE)
+
+
+def is_program_end_line(line: str) -> bool:
+    """True when the line holds M2 or M30."""
+    return bool(_PROGRAM_END_RE.search(strip_inline_comments(line)))
 
 
 def sanitize_comment_text(text: str) -> str:
@@ -114,20 +149,23 @@ def format_a_axis_rotation_block(
     retract_y: bool = False,
     y_coordinate: float | int = 0,
     include_retract: bool = True,
+    inch: bool = False,
 ) -> list[str]:
     """
-    Lines that retract (optional) and rotate A to ``angle``.
+    Lines that retract Z and rotate A to ``angle``.
 
-    ``include_retract`` is False for the first setup, matching a native
-    ``G0 A0`` home without a G53 move at program start.
+    Z is always retracted before A moves. ``include_retract`` is False for the
+    first setup, which gets the Z retract only: no Y move and no "between
+    setups" comment. ``inch`` is True for a G20 program (3 mm = 0.12 in).
     """
+    z = "-0.12" if inch else "-3"
     lines: list[str] = []
     if include_retract:
         lines.append(format_comment("Rotating A-axis between setups"))
-        if retract_y:
-            lines.append(f"G90 G53 G0 Z-3 Y{y_coordinate}")
-        else:
-            lines.append("G90 G53 G0 Z-3")
+    if include_retract and retract_y:
+        lines.append(f"G90 G53 G0 Z{z} Y{y_coordinate}")
+    else:
+        lines.append(f"G90 G53 G0 Z{z}")
     lines.append(f"G90 G54 G0 A{format_a_axis_angle(angle)}")
     return lines
 
@@ -220,21 +258,45 @@ def snapshot_files(folder: Path) -> set[Path]:
         return set()
 
 
+class PostFailedError(Exception):
+    """The post processor left a ``.failed`` file instead of a program."""
+
+
+# Files a post leaves next to (or instead of) its output; never a program.
+_NOT_OUTPUT_SUFFIXES = (".failed", ".log")
+
+
+def _raise_if_failed(expected: Path, files: list[Path], before: set[Path] | None) -> None:
+    for path in files:
+        if path.suffix.lower() != ".failed":
+            continue
+        if path.stem == expected.stem or (before is not None and path not in before):
+            try:
+                detail = path.read_text(encoding="utf-8", errors="replace").strip()[:500]
+            except OSError:
+                detail = ""
+            raise PostFailedError(f"the post processor reported a failure ({path.name}). {detail}".strip())
+
+
 def find_posted_output(expected: Path, *, before: set[Path] | None = None) -> Path | None:
     """
     Locate the file Fusion actually wrote.
 
     Fusion may use ``nc_program_nc_extension`` instead of the CPS extension,
-    omit a leading dot, or ignore the uuid filename we requested.
+    omit a leading dot, or ignore the uuid filename we requested. ``.failed``
+    and ``.log`` files are never returned; a ``.failed`` file for this post
+    raises ``PostFailedError``, even if partial output exists.
     """
-    if expected.exists() and expected.is_file() and expected.stat().st_size > 0:
-        return expected
-
     folder = expected.parent
     try:
         files = [p for p in folder.iterdir() if p.is_file()]
     except OSError:
         return None
+    _raise_if_failed(expected, files, before)
+    files = [p for p in files if p.suffix.lower() not in _NOT_OUTPUT_SUFFIXES]
+
+    if expected.exists() and expected.is_file() and expected.stat().st_size > 0:
+        return expected
 
     stem_matches = [p for p in files if p.stem == expected.stem and p.stat().st_size > 0]
     if len(stem_matches) == 1:
@@ -249,6 +311,26 @@ def find_posted_output(expected: Path, *, before: set[Path] | None = None) -> Pa
         if new_files:
             return max(new_files, key=lambda p: p.stat().st_mtime)
     return None
+
+
+def normalize_encoding(path: Path) -> None:
+    """
+    Rewrite a posted file as UTF-8 if it isn't already.
+
+    Comments may hold characters such as a degree or diameter sign. Everything
+    after this step reads and writes UTF-8, whatever Windows' own code page is.
+    """
+    data = path.read_bytes()
+    try:
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = data.decode("utf-16")
+        else:
+            text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    encoded = text.encode("utf-8")
+    if encoded != data:
+        path.write_bytes(encoded)
 
 
 def wait_for_post_output(
@@ -334,11 +416,12 @@ def wait_for_post_output(
         return False
 
 
-_FEED_WORD_RE = re.compile(r"\s*F[+-]?(?:\d+(?:\.\d*)?|\.\d+)", re.IGNORECASE)
-_LEADING_MOTION_G_RE = re.compile(r"^(\s*(?:N\d+\s*)?)G0*[01](?:\.\d*)?\b", re.IGNORECASE)
-# G0 / G1 / G00 / G01 anywhere on the line (not G10, G17, G43, ...).
-_ANY_MOTION_G_RE = re.compile(r"(?<![A-Za-z0-9.])G0*[01](?![0-9.])", re.IGNORECASE)
-_FEED_VALUE_RE = re.compile(r"F([+-]?(?:\d+(?:\.\d*)?|\.\d+))", re.IGNORECASE)
+_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+_FEED_WORD_RE = re.compile(rf"\s*F\s*{_NUMBER}", re.IGNORECASE)
+# G0 / G1 / G00 / G01 anywhere on the line, spaces optional (not G10, G17, G43, G1.5, ...).
+_ANY_MOTION_G_RE = re.compile(r"G\s*0*[01](?:\.0*)?(?![0-9.])", re.IGNORECASE)
+_LINE_NUMBER_RE = re.compile(r"^(N\s*\d+)\s*(.*)$", re.IGNORECASE)
+_FEED_VALUE_RE = re.compile(rf"F\s*({_NUMBER})", re.IGNORECASE)
 
 
 def last_feed_word(line: str) -> str | None:
@@ -363,25 +446,30 @@ def strip_feed_words(line: str) -> str:
     return _FEED_WORD_RE.sub("", line)
 
 
+def to_rapid_line(line: str) -> str:
+    """
+    A line inside a restored rapid: feed words removed and any G1 turned into
+    G0, without comments.
+    """
+    working = strip_feed_words(strip_inline_comments(line.rstrip("\r\n")))
+    working = _ANY_MOTION_G_RE.sub("G0", working)
+    return re.sub(r"[ \t]+", " ", working).strip()
+
+
 def force_rapid_start_line(line: str) -> str:
     """
     Rewrite a retract/traverse line as ``G0`` and mark it as a restored rapid.
 
-    Handles modal lines such as `` Z5.`` (leading spaces, no G-word) that the
-    older G-code regex matched as an empty string.
+    Handles modal lines such as `` Z5.`` (leading spaces, no G-word) and words
+    written without spaces (``N35G1Z5.``).
     """
-    working = strip_feed_words(strip_inline_comments(line.rstrip("\r\n")))
-    if _ANY_MOTION_G_RE.search(working):
-        # Replace the motion word wherever it is: "G94 G1 Z40." -> "G94 G0 Z40."
-        working = _ANY_MOTION_G_RE.sub("G0", working)
-    else:
+    has_motion = _ANY_MOTION_G_RE.search(strip_inline_comments(line))
+    working = to_rapid_line(line)
+    if not has_motion:
         # Modal axis words (" Z5." / "X10 Y20") need an explicit G0.
-        working = working.lstrip()
-        if working.upper().startswith("N") and working[1:2].isdigit():
-            # Rare: N-word without G — keep N, insert G0 after it.
-            parts = working.split(None, 1)
-            working = parts[0] + " G0" + ((" " + parts[1]) if len(parts) > 1 else "")
+        numbered = _LINE_NUMBER_RE.match(working)
+        if numbered:
+            working = f"{numbered.group(1)} G0 {numbered.group(2)}"
         else:
             working = "G0 " + working
-    working = re.sub(r"[ \t]+", " ", working).strip()
     return f"{working} (Rapid movement start)\n"

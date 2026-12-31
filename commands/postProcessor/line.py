@@ -68,7 +68,9 @@ class Line():
         digits = Settings(Settings.LINE_SEQUENCE_DIGITS) if addLineNumbers else 0
         match = cls._BODY_RE.match(line)
         if match and match.group("N") is not None: # line is numbered
-            # Replace or remove the line number            
+            # Replace or remove the line number
+            if addLineNumbers:
+                lineNumber += Settings(Settings.LINE_SEQUENCE_INTERVAL)
             line = re.sub(r"^N[0-9]+", f"N{str(lineNumber).rjust(digits, '0')}" if addLineNumbers else "", line, count=1)
         elif addLineNumbers: # Line is not numbered, add it
             lineNumber += Settings(Settings.LINE_SEQUENCE_INTERVAL)

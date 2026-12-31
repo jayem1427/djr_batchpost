@@ -115,6 +115,7 @@ def test_feed_on_xy_middle_is_still_valid(tmp_path: Path):
     sample.write_text(
         "%\n"
         "G90 G94\n"
+        "G0 Z3.\n"
         "G1 Z0. F100.\n"
         "G1 Z5. F1200.\n"
         "X10 Y10 F1200.\n"

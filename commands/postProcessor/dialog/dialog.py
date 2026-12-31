@@ -15,6 +15,7 @@ from .. import config
 
 from .layout.layout import PostDialogLayout
 from .event_registry import EventRegistry
+from .layout.output_tab import apply_typed_folder, typed_folder
 
 class PostDialog(PostDialogLayout):
 
@@ -154,6 +155,7 @@ class PostDialog(PostDialogLayout):
 
         command = args.command
 
+        EventRegistry.clear()  # handlers of the previous dialog are dead
         cls.createLayout(command) # Create the the dialog inputs and structure
 
         #region Hook up events
@@ -178,14 +180,19 @@ class PostDialog(PostDialogLayout):
         command = args.command
 
         rotateAAxis = bool(command.commandInputs.itemById(cls._ROTATE_A_AXIS_ID).value)
-        if not post_runner.confirm_safety(ui, rotateAAxis):
-            return
 
         try:
+            folderInput = command.commandInputs.itemById(cls._OUTPUT_FOLDER_ID)
+            if folderInput is not None and Programs.Current is not None:
+                apply_typed_folder(folderInput)
+            if not post_runner.confirm_setups(ui):
+                return
+            if not post_runner.confirm_safety(ui, rotateAAxis):
+                return
             runtime_options.sync_from_command_inputs(command.commandInputs)
             outputs = post_runner.run_with_overwrite_prompt(ui)
             if outputs is None:
-                Utils.log('PostDialog: User declined to overwrite existing output.', adsk.core.LogLevels.InfoLogLevel)
+                Utils.log('PostDialog: User cancelled; nothing was written.', adsk.core.LogLevels.InfoLogLevel)
                 return
             post_runner.report_success(ui, outputs)
         except FileExistsError as e:
@@ -210,12 +217,17 @@ class PostDialog(PostDialogLayout):
         args.areInputsValid = are_process_inputs_valid(
             has_program=Programs.Current is not None,
             can_process=Programs.Current.canProcess if Programs.Current is not None else False,
-            has_selected_setups=Setups.hasSelected,
+            has_selected_setups=Setups.hasSelected or bool(Setups.excluded()),
             selected_setups_ok=all(not setup.hasError for setup in Setups.selected),
             rotate_a_axis_enabled=rotateAAxis,
             machine_has_a_axis=Programs.Current.machineHasAAxis if Programs.Current is not None else False,
             a_axis_rotation_required=aAxisRequired,
         )
+
+        # A typed folder that can't be used must not post somewhere else.
+        folderInput = inputs.itemById(cls._OUTPUT_FOLDER_ID) if inputs is not None else None
+        if folderInput is not None and typed_folder(folderInput.value) is None:
+            args.areInputsValid = False
 
         # TODO: Set up so that the Process button is only enabled when things are set up properly
 

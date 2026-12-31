@@ -63,7 +63,7 @@ class TestFormatAAxis:
         with_y = format_a_axis_rotation_block(180, retract_y=True, y_coordinate=-100)
         assert "G90 G53 G0 Z-3 Y-100" in with_y
         home = format_a_axis_rotation_block(0, include_retract=False)
-        assert home == ["G90 G54 G0 A0"]
+        assert home == ["G90 G53 G0 Z-3", "G90 G54 G0 A0"]
 
 
 class TestShouldInjectSynthetic:
@@ -117,14 +117,14 @@ class TestWriteBodyInjectsWithoutMachinePost:
         assert "G90 G54 G0 A90" in text
         assert "G0 X0 Y0 Z5" in text
 
-    def test_first_setup_injects_a0_without_g53(self, tmp_path: Path):
+    def test_first_setup_retracts_z_only_before_a0(self, tmp_path: Path):
         source = _write_source(tmp_path, ["T1 M6", "G0 X1 Y1 Z5", "M30"])
         out = StringIO()
         body = _BodyHarness(source, body_start=0, tail_start=2)
         body.WriteBody(out, rotationAngle=0.0, preserveRotation=True)
         text = out.getvalue()
-        assert "G90 G54 G0 A0" in text
-        assert "G53" not in text
+        assert "G90 G53 G0 Z-3\nG90 G54 G0 A0" in text
+        assert "Y-100" not in text
         assert "(Rotating A-axis between setups)" not in text
 
     def test_does_not_inject_when_rotation_not_requested(self, tmp_path: Path):
