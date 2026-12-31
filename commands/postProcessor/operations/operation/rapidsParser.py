@@ -584,6 +584,13 @@ class RapidsParser:
                     segments.append(cls._segment(cls.KIND_EXIT, exitRun))
                 exitRun = []
 
+            # A tool change or a turned axis ends any entry: what follows
+            # doesn't show that this plunge led into a cut.
+            interrupted = (any(letter == "M" and value in (6.0, 600.0) for letter, value in row[cls.K_WORDS])
+                           or any(letter in cls.BLOCKED_WORDS for letter, _ in row[cls.K_WORDS]))
+            if interrupted:
+                entryRun = pendingEntry = None
+
             # --- entry: the plunge must lead into XY motion
             if pendingEntry is not None and moves and not cls._isZOnlyDown(row, True):
                 cutting = motion in (cls.MOTION.G1, cls.MOTION.G2, cls.MOTION.G3)

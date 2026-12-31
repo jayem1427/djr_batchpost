@@ -204,6 +204,12 @@ def test_entry_with_feed_change_in_a_hole_is_left_alone(tmp_path):
         assert [e for e in _extras(tmp_path, text) if e[0] == "entry"] == [], after
 
 
+@pytest.mark.parametrize("between", ["T4 M600", "G1 A30.", "M6 T4"])
+def test_entry_is_not_confirmed_across_a_tool_change_or_rotation(tmp_path, between):
+    text = HEAD + f"G1 Z8. F100.\nZ-1. F3000.\n{between}\nG3 I-9. J0. F800.\n"
+    assert [e for e in _extras(tmp_path, text) if e[0] == "entry"] == []
+
+
 def test_entry_second_descent_without_space(tmp_path):
     text = HEAD + "G1Z5.F3000.\nZ2.\nZ-5.F200.\nX10.F800.\nG0Z40.\n"
     assert ("entry", 6, 7) in _extras(tmp_path, text)
