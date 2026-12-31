@@ -1,25 +1,23 @@
 """
-"Post Combined": post the chosen setups into one combined G-code file.
+"Post Combined": post what you pick into one combined G-code file.
 
-Two ways in:
-- the toolbar button posts the setups selected in the CAM browser (all
-  setups if none are selected);
-- right-clicking one or more setups shows "Post Combined (DJR)", which posts
-  exactly those setups.
+- The toolbar button posts the setups, folders and operations selected in the
+  CAM browser (every setup if none are selected).
+- Right-click > "Post Combined (DJR)" posts exactly what was right-clicked.
 
-Both open a small dialog: File (folder + name, pre-filled; one right-clicked
-setup -> its name), Browse..., Post options..., then Post / Cancel.
+Both open a small dialog: what will be posted, File name, Folder, Post and
+NC Program, then Post / Cancel.
 
 If the document has a usable NC Program it is used (its post properties
-apply). Otherwise a temporary NC Program is created with the post from
-Configure DJR Batch Post / the last successful post, and deleted after the
-run. "Post options..." keeps a persistent NC Program instead so the user can
-edit its post settings. Grouping (Single file), clear-folder, file name and
-output folder are overridden for the run only.
+apply). Otherwise a temporary one is created with the remembered post and
+deleted after the run; "Edit..." keeps a persistent one instead. Grouping
+(Single file), clear-folder, file name and output folder are overridden for
+the run only.
 """
 from __future__ import annotations
 
 import os
+from html import escape
 from pathlib import Path
 
 import adsk.core
@@ -31,12 +29,15 @@ from .programs import Programs
 from .settings.settings import Settings
 from .setups.setups import Setups
 from .strings import Strings
-from .quick_post_helpers import join_target, program_file_name, split_target
+from .quick_post_helpers import check_target, program_file_name
+from .selection import Selection, default_name, describe, listed_operations, skipped_names
 from ...lib.fusionAddInUtils.general_utils import Utils
 from ...lib.fusionAddInUtils.event_utils import Events
 
-_SETUP_TYPE = "adsk::cam::Setup"
-
+_DIALOG_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dialog')
+_EDIT_NC_PROGRAM_CMD = "IronEditNcProgram"  # Fusion's own NC Program editor
+_CHANGED = "The operations changed after the dialog opened. Nothing was posted. Try again."
+_MAX_SUMMARY_ROWS = 9  # then the list scrolls
 
 
 def _default_folder() -> Path:
@@ -45,11 +46,15 @@ def _default_folder() -> Path:
     return documents if documents.is_dir() else Path.home()
 
 
-_INFO = "djr_qp_info"
-_FILE = "djr_qp_file"
+_SUMMARY = "djr_qp_summary"
+_TABLE = "djr_qp_table"
+_NAME = "djr_qp_name"
 _EXT = "djr_qp_ext"
+_FOLDER = "djr_qp_folder"
 _BROWSE = "djr_qp_browse"
-_OPTIONS = "djr_qp_options"
+_POST = "djr_qp_post"
+_PROGRAM = "djr_qp_program"
+_EDIT = "djr_qp_edit"
 _ERROR = "djr_qp_error"
 
 
@@ -57,9 +62,11 @@ class QuickPostCommand:
 
     _local_handlers = []
     _menu_handler = None
-    _pending_setups: list = []  # setups right-clicked for the context command
+    _terminated_handler = None
+    _pending: list = []         # items right-clicked for the context command
     _plan = None                # what the open dialog will post
-    _ICON_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dialog', 'resources_quick', '')
+    _resume = None              # dialog to reopen after editing the NC Program
+    _ICON_FOLDER = os.path.join(_DIALOG_FOLDER, 'resources_quick', '')
 
     # ------------------------------------------------------------------ setup
     @classmethod
@@ -101,8 +108,9 @@ class QuickPostCommand:
                 control = panel.controls.addCommand(cmd_def)
         control.isPromoted = True
 
-        # Right-click menu entry on setups.
+        # Right-click menu entry on setups, folders and operations.
         cls._menu_handler = Events.add(ui.markingMenuDisplaying, cls.markingMenuDisplaying)
+        cls._terminated_handler = Events.add(ui.commandTerminated, cls.commandTerminated)
 
     @classmethod
     def stop(cls):
@@ -113,6 +121,12 @@ class QuickPostCommand:
             except Exception:
                 pass
             cls._menu_handler = None
+        if cls._terminated_handler is not None:
+            try:
+                ui.commandTerminated.remove(cls._terminated_handler)
+            except Exception:
+                pass
+            cls._terminated_handler = None
         panel = ui.workspaces.itemById(Const.CAM_WORKSPACE_ID).toolbarPanels.itemById(Const.CAM_ACTIONS_PANEL_ID)
         control = panel.controls.itemById(config.QUICK_CMD_ID)
         if control:
@@ -125,10 +139,10 @@ class QuickPostCommand:
     # ------------------------------------------------------------ right-click
     @classmethod
     def markingMenuDisplaying(cls, args):
-        setups = [e for e in (args.selectedEntities or []) if getattr(e, 'objectType', '') == _SETUP_TYPE]
-        if not setups:
+        selection = Selection(args.selectedEntities)
+        if not selection:
             return
-        cls._pending_setups = setups
+        cls._pending = selection.entities
         ui = adsk.core.Application.get().userInterface
         definition = ui.commandDefinitions.itemById(config.QUICK_CTX_CMD_ID)
         controls = args.linearMarkingMenu.controls
@@ -139,12 +153,13 @@ class QuickPostCommand:
     # ---------------------------------------------------------------- commands
     @classmethod
     def commandCreated(cls, args: adsk.core.CommandCreatedEventArgs):
-        cls._open(args.command, None)
+        selected = [s.entity for s in adsk.core.Application.get().userInterface.activeSelections]
+        cls._open(args.command, Selection(selected))
 
     @classmethod
     def contextCommandCreated(cls, args: adsk.core.CommandCreatedEventArgs):
-        setups, cls._pending_setups = list(cls._pending_setups), []
-        cls._open(args.command, setups)
+        entities, cls._pending = cls._pending, []
+        cls._open(args.command, Selection(entities))
 
     @classmethod
     def commandDestroy(cls, args):
@@ -153,7 +168,7 @@ class QuickPostCommand:
 
     # ------------------------------------------------------------- the dialog
     @classmethod
-    def _prepare(cls, context_setups):
+    def _prepare(cls, selection: Selection):
         """Work out what will be posted and the default file. None = can't post
         (the reason has been shown)."""
         app = adsk.core.Application.get()
@@ -169,11 +184,12 @@ class QuickPostCommand:
         Strings.set_language(Settings(Settings.LANGUAGE))
         Programs.Load(cam)
 
-        plan = {"cam": cam, "doc": doc, "context": context_setups, "post": None, "info": {}}
+        plan = {"cam": cam, "doc": doc, "selection": selection, "post": None, "info": {}}
         program = Programs.Current
         if program is not None and program.canProcess:
             plan.update(program=program, folder=program.GetOutputFolder(), name=program.fileName,
-                        ext=program.fileExtension or "", postName=program.postProcessorDescription)
+                        ext=program.fileExtension or "", postName=program.postFileName,
+                        postDescription=program.postProcessorDescription)
         else:
             post, info = auto_program.resolve_post()
             if post is None:
@@ -189,53 +205,106 @@ class QuickPostCommand:
             plan.update(program=None, post=post, info=info,
                         folder=Path(info.get("outputFolder") or _default_folder()),
                         name=program_file_name(doc.name), ext=ext,
-                        postName=getattr(post, "description", ""))
-        if context_setups and len(context_setups) == 1:
-            plan["name"] = context_setups[0].name
+                        postName=auto_program.post_file_name(post),
+                        postDescription=getattr(post, "description", ""))
+        if selection:
+            Setups.SelectOnly(selection.setups, selection.operations)
+        setups = [setup for setup in Setups.selected if any(not o.isSuppressed for o in setup.operations)]
+        skipped = [name for name, _ in Setups.excluded()] + skipped_names(selection, setups)
+        if not setups:
+            ui.messageBox(Strings("Nothing to post. Unsuppress an operation or fix its setup's errors, then try again."), config.CMD_NAME)
+            return None
+        plan["choice"], plan["listed"] = Setups.Choice(), listed_operations(setups)
+        plan["programName"] = Utils.sanitizeFilename(plan["name"] or "program", preserveExtension=False)
+        if selection:
+            plan["name"] = default_name(setups, plan["name"])
+        plan["summary"] = describe(setups, skipped, Strings)
         plan["name"] = Utils.sanitizeFilename(plan["name"] or "program", preserveExtension=False)
         return plan
 
     @classmethod
-    def _info_text(cls, plan) -> str:
-        post = plan.get("postName") or "?"
-        if plan["program"] is None:
-            return Strings("Posts with <b>{post}</b> through a temporary NC Program that is removed afterwards. <b>Post options…</b> keeps an NC Program in this document so you can change post settings (e.g. 4th axis).").format(post=post)
-        return Strings("Posts with <b>{post}</b> using NC Program <b>{program}</b>. <b>Post options…</b> opens it to change post settings.").format(post=post, program=plan["program"].name)
-
-    @classmethod
-    def _open(cls, command, context_setups):
-        cls._plan = plan = cls._prepare(context_setups)
+    def _open(cls, command, selection: Selection):
+        resume, cls._resume = cls._resume, None
+        cls._plan = plan = cls._prepare(selection)
         Events.add(command.destroy, cls.commandDestroy, local_handlers=cls._local_handlers)
         Events.add(command.execute, cls.commandExecute, local_handlers=cls._local_handlers)
         if plan is None:
             return  # no inputs: Fusion runs execute at once, which does nothing
+        folder, name = str(plan["folder"]), plan["name"]
+        if resume:  # back from the NC Program editor: keep what was typed
+            folder, name = resume["folder"], resume["name"]
+
         command.okButtonText = Strings("Post")
-        command.setDialogInitialSize(520, 240)
+        command.setDialogInitialSize(560, 420)
+        command.setDialogMinimumSize(420, 300)
         inputs = command.commandInputs
-        inputs.addTextBoxCommandInput(_INFO, "", cls._info_text(plan), 3, True)
-        inputs.addStringValueInput(_FILE, Strings("File"), join_target(plan["folder"], plan["name"]))
-        inputs.addTextBoxCommandInput(_EXT, Strings("Extension"), plan["ext"] or "-", 1, True)
-        inputs.addBoolValueInput(_BROWSE, Strings("Browse…"), False, "", False)
-        inputs.addBoolValueInput(_OPTIONS, Strings("Post options…"), False, "", False)
-        inputs.addTextBoxCommandInput(_ERROR, "", "", 1, True)
+        text, lines = plan["summary"]
+        summary = inputs.addTextBoxCommandInput(_SUMMARY, "", text, min(lines, _MAX_SUMMARY_ROWS), True)
+        summary.isFullWidth = True
+
+        # One row per question: label | value | the thing that changes it.
+        table = inputs.addTableCommandInput(_TABLE, "", 3, "6:15:3")
+        table.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
+        table.minimumVisibleRows = table.maximumVisibleRows = 4
+        table.isFullWidth = True
+        cells = table.commandInputs
+
+        def label(row: int, text: str):
+            table.addCommandInput(cells.addTextBoxCommandInput(f"djr_qp_label{row}", "", text, 1, True), row, 0)
+
+        def button(row: int, id_: str, icon: str, text: str, tooltip: str):
+            folder = os.path.join(_DIALOG_FOLDER, icon, "")
+            control = cells.addBoolValueInput(id_, text, False, folder, False)
+            control.tooltip = tooltip
+            table.addCommandInput(control, row, 2)
+
+        label(0, Strings("File name"))
+        table.addCommandInput(cells.addStringValueInput(_NAME, "", name), 0, 1)
+        table.addCommandInput(cells.addTextBoxCommandInput(_EXT, "", plan["ext"], 1, True), 0, 2)
+
+        label(1, Strings("Folder"))
+        table.addCommandInput(cells.addStringValueInput(_FOLDER, "", folder), 1, 1)
+        button(1, _BROWSE, "resources_browse", Strings("Browse…"), Strings("Choose the output folder"))
+
+        label(2, Strings("Post processor"))
+        post = cells.addTextBoxCommandInput(_POST, "", escape(plan["postName"]), 1, True)
+        post.tooltip = plan["postDescription"]
+        table.addCommandInput(post, 2, 1)
+
+        label(3, Strings("NC Program"))
+        program = plan["program"]
+        value = cells.addTextBoxCommandInput(
+            _PROGRAM, "", escape(program.name) if program else Strings("Temporary"), 1, True)
+        value.tooltip = Strings("Its post settings (e.g. 4th axis) are used.") if program else \
+            Strings("Created for this post and removed afterwards. Edit… keeps one in this document.")
+        table.addCommandInput(value, 3, 1)
+        button(3, _EDIT, "resources_edit", Strings("Edit…"), Strings("Change post settings in Fusion's NC Program window"))
+
+        error = inputs.addTextBoxCommandInput(_ERROR, "", "", 1, True)
+        error.isFullWidth = True
+        error.isVisible = False
+        plan["fields"] = {i: cells.itemById(i) for i in (_NAME, _FOLDER)}
+        plan["error"], plan["programField"] = error, value
         Events.add(command.inputChanged, cls.inputChanged, local_handlers=cls._local_handlers)
         Events.add(command.validateInputs, cls.validateInputs, local_handlers=cls._local_handlers)
 
     @classmethod
-    def _target(cls, inputs):
-        ext = cls._plan["ext"] if cls._plan else ""
-        return split_target(inputs.itemById(_FILE).value, ext,
+    def _target(cls):
+        fields = cls._plan["fields"]
+        return check_target(fields[_FOLDER].value, fields[_NAME].value, cls._plan["ext"],
                             lambda n: Utils.sanitizeFilename(n, preserveExtension=False))
 
     @classmethod
     def validateInputs(cls, args):
         if cls._plan is None:
             return
-        _, _, error = cls._target(args.inputs)
+        _, _, error, field = cls._target()
         args.areInputsValid = error is None
-        box = args.inputs.itemById(_ERROR)
-        if box is not None:
-            box.formattedText = f'<span style="color:#c0392b">{Strings(error)}</span>' if error else ""
+        cls._plan["fields"][_NAME].isValueError = field == "name"
+        cls._plan["fields"][_FOLDER].isValueError = field == "folder"
+        box = cls._plan["error"]
+        box.formattedText = f'<span style="color:#e06c5c">{Strings(error)}</span>' if error else ""
+        box.isVisible = error is not None
 
     @classmethod
     def inputChanged(cls, args):
@@ -244,61 +313,81 @@ class QuickPostCommand:
             return
         if changed.id == _BROWSE:
             changed.value = False
-            cls._browse(args.inputs)
-        elif changed.id == _OPTIONS:
+            cls._browse()
+        elif changed.id == _EDIT:
             changed.value = False
-            cls._post_options(args.inputs)
+            cls._edit_program()
 
     @classmethod
-    def _browse(cls, inputs):
-        plan = cls._plan
-        folder, name, _ = cls._target(inputs)
-        dialog = adsk.core.Application.get().userInterface.createFileDialog()
-        dialog.title = Strings("Save G-code as")
-        ext = plan["ext"] or ""
-        dialog.filter = f"G-code (*{ext})" if ext else "All files (*.*)"
-        dialog.initialDirectory = str(folder or plan["folder"])
-        dialog.initialFilename = (name or plan["name"]) + ext
-        if dialog.showSave() == adsk.core.DialogResults.DialogOK:
-            chosen = dialog.filename
-            if ext and chosen.lower().endswith(ext.lower()):
-                chosen = chosen[: -len(ext)]
-            inputs.itemById(_FILE).value = chosen
+    def _browse(cls):
+        field = cls._plan["fields"][_FOLDER]
+        dialog = adsk.core.Application.get().userInterface.createFolderDialog()
+        dialog.title = Strings("Choose the output folder")
+        start = Path(field.value.strip().strip('"') or cls._plan["folder"])
+        if start.is_dir():
+            dialog.initialDirectory = str(start)
+        if dialog.showDialog() == adsk.core.DialogResults.DialogOK:
+            field.value = str(Path(dialog.folder))
 
     @classmethod
-    def _post_options(cls, inputs):
-        """Keep an NC Program in this document and point the user at it, so
-        Fusion's own NC Program dialog (post properties) is one step away."""
+    def _edit_program(cls):
+        """Open Fusion's NC Program editor, then come back to this dialog.
+        Without an NC Program, a persistent one is created first."""
         plan = cls._plan
         ui = adsk.core.Application.get().userInterface
-        program = plan["program"]
         try:
+            fields = plan["fields"]
+            resume = {"doc": plan["doc"], "entities": plan["selection"].entities,
+                      "name": fields[_NAME].value, "folder": fields[_FOLDER].value}
+            program = plan["program"]._program if plan["program"] else None
             if program is None:
-                created = auto_program.create_program(plan["cam"], plan["post"], plan["info"], plan["name"],
+                program = auto_program.create_program(plan["cam"], plan["post"], plan["info"], plan["programName"],
                                                       auto_program.AUTO_PROGRAM_NAME)
-                Settings(Settings.NC_PROGRAM, created.name)
+                Settings(Settings.NC_PROGRAM, program.name)
                 Settings.Save(plan["doc"].attributes)
                 Programs.Load(plan["cam"])
-                program = Programs.Current
-                if program is None or program._program != created:
+                loaded = Programs.Current
+                if loaded is None or loaded._program != program:
                     raise RuntimeError("the new NC Program isn't ready to post")
-                plan["program"] = program
-                inputs.itemById(_INFO).formattedText = cls._info_text(plan)
+                plan["program"] = loaded  # if this dialog stays open, Post uses it
+                plan["programField"].formattedText = escape(loaded.name)
+            editor = ui.commandDefinitions.itemById(_EDIT_NC_PROGRAM_CMD)
             ui.activeSelections.clear()
-            ui.activeSelections.add(program._program)
+            ui.activeSelections.add(program)
+            if editor is None:
+                ui.messageBox(Strings("NC Program <b>{program}</b> is selected in the browser. Close this dialog and double-click it to change its post settings.").format(program=program.name),
+                              config.CMD_NAME)
+                return
+            cls._resume = resume
+            editor.execute()  # closes this dialog; commandTerminated reopens it
         except Exception as e:
-            Utils.log(f'QuickPost: Post options failed: {e}', adsk.core.LogLevels.ErrorLogLevel)
-            ui.messageBox(f"Couldn't prepare the NC Program: {e}", config.CMD_NAME)
+            cls._resume = None
+            Utils.log(f'QuickPost: Edit NC Program failed: {e}', adsk.core.LogLevels.ErrorLogLevel)
+            ui.messageBox(f"Couldn't open the NC Program: {e}", config.CMD_NAME)
+
+    @classmethod
+    def commandTerminated(cls, args):
+        if cls._resume is None or args.commandId != _EDIT_NC_PROGRAM_CMD:
             return
-        ui.messageBox(Strings("NC Program <b>{program}</b> is selected in the browser and will be used for every post in this document.<p>Close this dialog, then double-click the NC Program (or right-click > Edit) to change post settings such as the 4th axis. Post again when you're done.").format(program=program.name),
-                      config.CMD_NAME)
+        app = adsk.core.Application.get()
+        ui = app.userInterface
+        if app.activeDocument != cls._resume["doc"]:
+            cls._resume = None  # its operations belong to the other document
+            return
+        cls._pending = cls._resume["entities"]
+        # Select what is being posted again; also, with no items picked, a
+        # selected NC Program must not linger as the browser selection.
+        ui.activeSelections.clear()
+        for entity in cls._pending:
+            ui.activeSelections.add(entity)
+        ui.commandDefinitions.itemById(config.QUICK_CTX_CMD_ID).execute()
 
     @classmethod
     def commandExecute(cls, args):
         plan = cls._plan
         if plan is None:
             return
-        folder, name, error = cls._target(args.command.commandInputs)
+        folder, name, error, _ = cls._target()
         if error:
             adsk.core.Application.get().userInterface.messageBox(Strings(error), config.CMD_NAME)
             return
@@ -308,7 +397,7 @@ class QuickPostCommand:
     @classmethod
     def run(cls, plan, folder: Path, name: str):
         ui = adsk.core.Application.get().userInterface
-        cam, doc, context_setups = plan["cam"], plan["doc"], plan["context"]
+        cam, doc = plan["cam"], plan["doc"]
         temp = None
         saved_nc_program = Settings(Settings.NC_PROGRAM)
         saved_grouping = Settings(Settings.OPERATIONS_GROUPING)
@@ -327,11 +416,18 @@ class QuickPostCommand:
                 if program is None or program._program != temp or not program.canProcess:
                     ui.messageBox(Strings("Created an NC Program, but it isn't ready to post. Open DJR Batch Post to check it."), config.CMD_NAME)
                     return
-            if context_setups:
-                if Setups.SelectOnly(context_setups) == 0:
-                    ui.messageBox(Strings("Couldn't find the right-clicked setup. Try again."), config.CMD_NAME)
-                    return
+            # Loading a program reloads the setups: choose what the dialog
+            # listed again, whatever is selected in the browser by now.
+            if not Setups.Restore(plan["choice"]):
+                ui.messageBox(Strings(_CHANGED), config.CMD_NAME)
+                return
             if not post_runner.confirm_setups(ui):
+                return
+            # confirm_setups names the setups it leaves out; apart from those,
+            # post exactly the listed operations.
+            posting = {setup.index for setup in Setups.selected}
+            if listed_operations(Setups.selected) != {o: i for o, i in plan["listed"].items() if i in posting}:
+                ui.messageBox(Strings(_CHANGED), config.CMD_NAME)
                 return
 
             rotate = bool(Settings(Settings.ROTATE_A_AXIS))

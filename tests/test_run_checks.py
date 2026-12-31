@@ -117,7 +117,7 @@ def test_unusable_temporary_program_never_falls_back(env):
     env.cam.ncPrograms.add = add
     before = {k: env.program.parameters.itemByName(k).value.value
               for k in ("nc_program_filename", "nc_program_output_folder")}
-    quick.run({"cam": env.cam, "doc": env.doc, "context": None, "info": {}, "program": None,
+    quick.run({"cam": env.cam, "doc": env.doc, "choice": env.Setups.Choice(), "listed": {}, "info": {}, "program": None,
                "post": types.SimpleNamespace(description="p", extension=".ngc")}, env.out / "new", "other")
     assert env.posts == [] and env.files() == {}
     assert [p.name for p in env.cam.ncPrograms] == ["Prog"]

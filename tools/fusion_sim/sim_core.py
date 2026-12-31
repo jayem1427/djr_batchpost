@@ -79,7 +79,7 @@ from djr_batchpost.config import PLUGIN_VERSION
 assert f"Generated with DJR Batch Post version {PLUGIN_VERSION}" in text
 assert text.index("(Contour)") < text.index("(Drill)")
 assert prog.parameters.itemByName("nc_program_filename").value.value == "1001"
-assert prog.parameters.itemByName("nc_program_output_folder").value.value == str(out)
+assert Path(prog.parameters.itemByName("nc_program_output_folder").value.value) == out
 posts_after_first = len(posts)
 print("posts:", posts)
 

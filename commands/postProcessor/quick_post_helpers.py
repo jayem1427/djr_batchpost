@@ -103,30 +103,24 @@ def program_file_name(document_name: str) -> str:
     return name or "program"
 
 
-def join_target(folder, name: str, path_cls=Path) -> str:
-    """Text for the File field: folder + name, no extension."""
-    return str(path_cls(folder) / name) if folder else name
-
-
-def split_target(text: str, extension: str | None, sanitize, path_cls=Path) -> tuple:
+def check_target(folder: str, name: str, extension: str | None, sanitize, path_cls=Path) -> tuple:
     """
-    Parse the File field into (folder, name, error).
+    Read the File name and Folder fields into (folder, name, error, field).
 
-    Accepts quotes around the path and an optional trailing ``extension``.
-    ``sanitize`` cleans the name (spaces kept, forbidden characters -> _).
-    Exactly one of (folder, name) / error is set.
+    ``sanitize`` cleans the name (spaces kept, forbidden characters -> _); a
+    typed ``extension`` is dropped. On an error, folder and name are None and
+    ``field`` says which one is wrong: "name" or "folder".
     """
-    raw = (text or "").strip().strip('"').strip()
-    if not raw or raw.endswith(("\\", "/")):
-        return None, None, "Enter a file name."
-    path = path_cls(raw)
-    name = path.name
+    name = (name or "").strip().strip('"').strip()
     if extension and name.lower().endswith(extension.lower()):
         name = name[: -len(extension)]
-    folder = path.parent
-    if str(folder) in ("", ".") or not (folder.is_absolute() or str(folder).startswith("\\\\")):
-        return None, None, "Include the folder, e.g. C:\\gcode\\part."
-    clean = sanitize(name).strip() if name else ""
-    if not clean:
-        return None, None, "Enter a file name."
-    return folder, clean, None
+    name = sanitize(name).strip() if name else ""
+    if not name:
+        return None, None, "Enter a file name.", "name"
+    folder = (folder or "").strip().strip('"').strip()
+    if not folder:
+        return None, None, "Choose an output folder.", "folder"
+    path = path_cls(folder)
+    if not (path.is_absolute() or folder.startswith("\\\\")):
+        return None, None, "Enter the full folder path, e.g. C:\\gcode.", "folder"
+    return path, name, None, None

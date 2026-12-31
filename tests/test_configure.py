@@ -46,7 +46,7 @@ def test_saves_post_and_folder(files):
     post_file, _ = files
     changed = configure.apply_configuration(_post(), r"C:\gcode", None, {})
     saved = json.loads(post_file.read_text())
-    assert saved["description"] == "LemonTart LinuxCNC" and saved["outputFolder"] == r"C:\gcode"
+    assert saved["description"] == "LemonTart LinuxCNC" and saved["outputFolder"] == "C:/gcode"
     assert any("LemonTart LinuxCNC" in c for c in changed)
 
 

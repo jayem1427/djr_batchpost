@@ -58,15 +58,15 @@ class Programs(metaclass=_ProgramsMeta):
         cls._current = program
 
     @classmethod
-    def CheckAndGenerateToolpath(cls, setup):
-        """Ensure that the toolpath for the given setup is generated."""
-        if not cls._cam.checkToolpath(setup):
-            genStat = cls._cam.generateToolpath(setup)
+    def CheckAndGenerateToolpath(cls, item):
+        """Ensure that the toolpaths of a setup or operation are generated."""
+        if not cls._cam.checkToolpath(item):
+            genStat = cls._cam.generateToolpath(item)
             deadline = time.monotonic() + cls.GENERATION_TIMEOUT
             while not genStat.isGenerationCompleted:
                 if time.monotonic() > deadline:
                     raise TimeoutError(
-                        f"Toolpath generation for '{getattr(setup, 'name', '?')}' did not finish within "
+                        f"Toolpath generation for '{getattr(item, 'name', '?')}' did not finish within "
                         f"{cls.GENERATION_TIMEOUT / 60:.0f} minutes. Nothing was posted; generate the "
                         "toolpaths in Fusion and try again.")
                 # Let Fusion process its events, or generation can stall.

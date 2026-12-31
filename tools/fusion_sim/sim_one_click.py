@@ -56,13 +56,14 @@ def press(cmd_id, answers, hook=None):
     return [(t, m.split("<")[0][:100]) for t, m, _ in ui.messages]
 
 
-def file_field(cmd):
-    return cmd.commandInputs.itemById("djr_qp_file")
+def field(cmd, name):
+    return ui.find(cmd, "djr_qp_" + name)
 
 
-def set_file(path):
+def set_file(folder, name):
     def hook(cmd):
-        file_field(cmd).value = str(path)
+        field(cmd, "folder").value = str(folder)
+        field(cmd, "name").value = name
     return hook
 
 
@@ -80,21 +81,24 @@ assert ui.last_command.commandInputs.count == 0, "dialog shown although posting 
 LIB.tree = {"loc0://": {"folders": ["loc0://shop"]}, "loc0://shop": {"posts": [mypost]}}
 seen = {}
 def hook_b(cmd):
-    seen["file"] = file_field(cmd).value
+    seen["name"] = field(cmd, "name").value
+    seen["post"] = field(cmd, "post").formattedText
+    seen["summary"] = field(cmd, "summary").formattedText
     seen["ok"] = cmd.okButtonText
-    seen["ext"] = cmd.commandInputs.itemById("djr_qp_ext").formattedText
+    seen["ext"] = field(cmd, "ext").formattedText
     seen["programs_while_open"] = len(camp.ncPrograms)
-    file_field(cmd).value = str(out / "Test Bracket")
+    field(cmd, "folder").value = str(out)
 msgs = press(config.QUICK_CMD_ID, [No], hook_b)
 print("B:", msgs, seen)
-assert seen["file"].endswith("Test Bracket") and seen["ok"] == "Post" and seen["ext"] == ".ngc"
+assert seen["name"] == "Test Bracket" and seen["post"] == "post0.cps" and "from 2 setups" in seen["summary"]
+assert seen["ok"] == "Post" and seen["ext"] == ".ngc"
 assert seen["programs_while_open"] == 0, "dialog must not create an NC Program"
 assert len(camp.ncPrograms) == 0, "temporary NC Program not deleted"
 assert (out / "Test Bracket.ngc").is_file(), list(out.iterdir())
 assert "Wrote 1 file(s)" in msgs[-1][1]
 remembered = json.loads(remember_file.read_text())
 print("   remembered:", remembered)
-assert remembered["description"] == "LemonTart LinuxCNC" and remembered["outputFolder"] == str(out)
+assert remembered["description"] == "LemonTart LinuxCNC" and remembered["outputFolder"] == out.as_posix()
 assert json.loads(doc.attributes.itemByName("BatchPost_Post_Processor", "settings").value)["ncProgram"] != "DJR Batch Post (temporary)"
 
 # C. new document, remembered post found among many (Fusion library); remembered folder pre-filled
@@ -134,7 +138,7 @@ print("E: both setups -> Test Bracket.ngc ok")
 # F. edited name + new folder (created on the fly), typed extension dropped
 newdir = tmp / "jobs" / "1042"
 ui.right_click([s1])
-press(config.QUICK_CTX_CMD_ID, [No], set_file(newdir / "Reducer rev B.ngc"))
+press(config.QUICK_CTX_CMD_ID, [No], set_file(newdir, "Reducer rev B.ngc"))
 assert (newdir / "Reducer rev B.ngc").is_file(), list(newdir.parent.rglob("*"))
 assert not (out / "Top side.ngc").exists()
 print("F: edited name/folder ok")
@@ -142,21 +146,37 @@ print("F: edited name/folder ok")
 # G. Cancel posts nothing; an invalid file blocks Post
 n = len(posts)
 press(config.QUICK_CMD_ID, [], lambda cmd: False)
-press(config.QUICK_CMD_ID, [], set_file("no folder"))
+press(config.QUICK_CMD_ID, [], set_file("no folder", "part"))
+press(config.QUICK_CMD_ID, [], set_file(out, " "))
 assert len(posts) == n and len(camp.ncPrograms) == 0
 print("G: cancel/invalid ok")
 
-# H. Post options... keeps a persistent NC Program, selects it, later posts use it
+# H. Edit... keeps a persistent NC Program, opens Fusion's editor on it, and comes back
+#    to the same dialog with the same operations and the typed name
+opened = []
+editor = ui.commandDefinitions.addButtonDefinition("IronEditNcProgram", "Edit", "", "")
+editor.execute = lambda: opened.append(list(ui.activeSelections.items))
 def hook_h(cmd):
-    ui.click(cmd, "djr_qp_options")
-    return False  # user closes the dialog to edit the NC Program
-msgs = press(config.QUICK_CMD_ID, [], hook_h)
-print("H:", msgs)
+    field(cmd, "name").value = "typed name"
+    ui.click(cmd, "djr_qp_edit")
+    return False  # opening the editor closes this dialog
+ui.right_click([s1.allOperations[1]])
+press(config.QUICK_CTX_CMD_ID, [], hook_h)
 assert [p.name for p in camp.ncPrograms] == ["DJR Batch Post"]
-assert ui.activeSelections.items == [camp.ncPrograms[0]]
-assert "is selected in the browser" in ui.messages[-1][1]
+assert opened == [[camp.ncPrograms[0]]], opened
+n = len(posts)
+ui.answers = [No]
+ui.commandTerminated.fire(types.SimpleNamespace(commandId="SelectCommand"))
+assert len(posts) == n, "reopened after an unrelated command"
+ui.commandTerminated.fire(types.SimpleNamespace(commandId="IronEditNcProgram"))
+assert posts[n:] == [["Pocket"]] and (newdir / "typed name.ngc").is_file(), posts[n:]
+ui.commandTerminated.fire(types.SimpleNamespace(commandId="IronEditNcProgram"))
+assert len(posts) == n + 1, "reopened twice"
+editor.deleteMe()
+ui.activeSelections.clear()
 press(config.QUICK_CMD_ID, [No])
 assert [p.name for p in camp.ncPrograms] == ["DJR Batch Post"], "persistent program deleted"
+print("H: edit and return ok")
 # F's folder is now the remembered last-used folder, so posts default there.
 assert (newdir / "Test Bracket.ngc").is_file()
 
@@ -165,16 +185,53 @@ doc, camp, s1, s2 = make_doc([F.NCProgram("Mine", out, "9000")])
 app.activeDocument = doc
 press(config.QUICK_CMD_ID, [No])
 assert len(camp.ncPrograms) == 1 and (out / "9000.ngc").is_file()
-press(config.QUICK_CMD_ID, [No], set_file(newdir / "other"))
+press(config.QUICK_CMD_ID, [No], set_file(newdir, "other"))
 p = camp.ncPrograms[0].parameters
 assert (newdir / "other.ngc").is_file()
 assert p.itemByName("nc_program_filename").value.value == "9000"
 assert p.itemByName("nc_program_output_folder").value.value in (str(out), out.as_posix())
 print("I: existing program used and restored")
 
+# K. picked operations: only those, in setup order, toolpaths of the others left alone,
+#    and never aimed at the full setup's file
+face, pocket = s1.allOperations
+drill = s2.allOperations[0]
+s1.allOperations.append(F.Op("Contour", F.Tool(3, "ball")))
+def grab(cmd):
+    seen["name"] = field(cmd, "name").value
+    seen["summary"] = field(cmd, "summary").formattedText
+def pick(entities, toolbar=False):
+    posts.clear(); camp.checked.clear()
+    for old in out.glob("*.ngc"):
+        old.unlink()  # no overwrite prompt
+    if toolbar:
+        ui.activeSelections.items = list(entities)
+    else:
+        assert config.QUICK_CTX_CMD_ID in ui.right_click(entities)
+    msgs = press(config.QUICK_CMD_ID if toolbar else config.QUICK_CTX_CMD_ID, [No], grab)
+    ui.activeSelections.clear()
+    return [name for group in posts for name in group], seen["name"], msgs
+assert pick([pocket])[:2] == (["Pocket"], "Pocket")
+assert set(camp.checked) == {"Pocket"}, camp.checked
+t = (out / "Pocket.ngc").read_text()
+assert "(Pocket)" in t and "(Face)" not in t and "(Contour)" not in t and t.count("M30") == 1
+assert pick([pocket, face])[:2] == (["Face", "Pocket"], "Top side - 2 ops")
+assert "2 of 3 operations" in seen["summary"]
+assert pick([face, pocket], toolbar=True)[:2] == (["Face", "Pocket"], "Top side - 2 ops")
+assert pick([F.Folder("Roughing", [face, pocket])])[:2] == (["Face", "Pocket"], "Top side - 2 ops")
+assert pick([drill, pocket])[:2] == (["Pocket", "Drill"], "9000 - 2 ops")
+assert pick([s1, pocket])[:2] == (["Face", "Pocket", "Contour"], "Top side"), "setup + its own operation"
+pocket.isSuppressed = True
+assert pick([face, pocket])[0] == ["Face"] and "Not posted" in seen["summary"] and "Pocket" in seen["summary"]
+n = len(posts)
+ui.right_click([pocket])
+msgs = press(config.QUICK_CTX_CMD_ID, [])
+assert "Nothing to post" in msgs[0][1] and len(posts) == n
+print("K: picked operations ok")
+
 # J. stop removes buttons, definitions and the right-click hook
 entry.stop(None)
-assert not ui.commandDefinitions._items and ui.markingMenuDisplaying.handlers == []
+assert not ui.commandDefinitions._items and ui.markingMenuDisplaying.handlers == [] and ui.commandTerminated.handlers == []
 assert [c.id for c in ui.panel._controls] == ["IronPostProcess"]
 remember_file.unlink()
 print("\nALL ONE-CLICK CHECKS PASSED")

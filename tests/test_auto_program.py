@@ -45,7 +45,7 @@ def test_remember_roundtrip(tmp_path: Path):
     info = pm.describe_post(_post("LemonTart LinuxCNC"), r"C:\gcode")
     pm.save(info, f)
     assert pm.load(f) == {"description": "LemonTart LinuxCNC", "vendor": "LinuxCNC",
-                          "extension": ".ngc", "outputFolder": r"C:\gcode"}
+                          "extension": ".ngc", "outputFolder": "C:/gcode"}
     assert pm.load(tmp_path / "missing.json") == {}
     (tmp_path / "bad.json").write_text("{not json")
     assert pm.load(tmp_path / "bad.json") == {}
@@ -95,3 +95,25 @@ def test_program_file_name_strips_fusion_version():
     assert program_file_name("Grid Vacuum Plate 120x120 v3") == "Grid Vacuum Plate 120x120"
     assert program_file_name("v2 adapter") == "v2 adapter"
     assert program_file_name("") == "program"
+
+
+def test_file_name_from_url():
+    assert pm.file_name_from_url("user://shop/linuxcnc-djr.cps") == "linuxcnc-djr.cps"
+    assert pm.file_name_from_url("user://my%20post.cps") == "my post.cps"
+    assert pm.file_name_from_url(None) == ""
+
+
+def test_post_file_name_is_not_guessed_between_lookalikes():
+    class Library:
+        posts = {"user://grbl.cps": _post("Grbl"), "user://grbl 2.cps": _post("Grbl"), "user://mine.cps": _post("Mine")}
+
+        def childAssetURLs(self, url):
+            return [types.SimpleNamespace(toString=lambda u=u: u) for u in self.posts]
+
+        def postConfigurationAtURL(self, url):
+            return self.posts[url.toString()]
+
+        def childFolderURLs(self, url):
+            return []
+    assert pm.find_file_name(Library(), ["user://"], _post("Mine")) == "mine.cps"
+    assert pm.find_file_name(Library(), ["user://"], _post("Grbl")) == ""

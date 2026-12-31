@@ -23,6 +23,7 @@ class Setup(SetupHeader, SetupBody, SetupTail):
         self._isSelected: bool = markSelected or self._requested
         self._hasError: bool = setup is None or bool(setup.hasError)
         self._operations: Optional[Operations] = None
+        self._operationIds: Optional[set] = None  # None = the whole setup
         self._origin: Optional[adsk.core.Point3D] = None
         self._lineNumber: int = 0
 
@@ -61,6 +62,35 @@ class Setup(SetupHeader, SetupBody, SetupTail):
 
     def Select(self, value: bool):
         self._isSelected = value
+
+    def SetOperationFilter(self, operationIds: Optional[set]):
+        """Post only these operations of the setup; None posts all of them."""
+        self._operationIds = operationIds
+
+    @property
+    def operationFilter(self) -> Optional[set]:
+        return self._operationIds
+
+    def GenerateToolpaths(self):
+        """Generate what will be posted; operations that weren't picked are
+        left alone."""
+        from ...programs import Programs
+        if self._operationIds is None:
+            Programs.CheckAndGenerateToolpath(self._setup)
+            return
+        for operation in self.operations:
+            if not operation.isSuppressed:
+                Programs.CheckAndGenerateToolpath(operation)
+
+    @property
+    def allOperations(self) -> list[adsk.cam.Operation]:
+        return list(self._setup.allOperations)
+
+    @property
+    def operations(self) -> list[adsk.cam.Operation]:
+        """The Fusion operations to post, in the setup's order."""
+        return [operation for operation in self.allOperations
+                if self._operationIds is None or operation.operationId in self._operationIds]
 
     @property
     def name(self) -> str:
@@ -230,11 +260,14 @@ class Setup(SetupHeader, SetupBody, SetupTail):
         # Also, avoids parsing operations for setups that are not 
         # selected or are suppressed, which can speed up processing 
         # and avoid creating temporary files for those setups.
+        # Generate first: operations are grouped by whether they have a toolpath.
+        self.GenerateToolpaths()
+
         self._operations = None if \
                 self.isSuppressed \
                 and not self.hasError \
                 and not self.isSelected \
-            else Operations(list(operation for operation in self._setup.allOperations))
+            else Operations(self.operations)
 
 
         if self._operations is None:
@@ -242,8 +275,5 @@ class Setup(SetupHeader, SetupBody, SetupTail):
 
         # Don't spam the user with temporary files that will be deleted anyway
         Programs.Current.DisableOpenInEditor()
-
-        # Make sure that the setup has all its toolpaths generated
-        Programs.CheckAndGenerateToolpath(self._setup)
 
         self._operations.Parse(tmpPath)

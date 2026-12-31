@@ -43,9 +43,10 @@ class Setups(SetupsHeader, SetupsBody, SetupsTail, metaclass=_SetupsMeta):
         cls._items: List[Setup] = [Setup(setup, index, noneSelected) for index, setup in enumerate(setups)]
 
     @classmethod
-    def SelectOnly(cls, fusionSetups) -> int:
-        """Select exactly these Fusion setups (e.g. the ones right-clicked).
-        Returns how many matched."""
+    def SelectOnly(cls, fusionSetups, operationIds=()) -> int:
+        """Select exactly these Fusion setups, plus only the given operations
+        of any other setup. Returns how many setups matched."""
+        operationIds = set(operationIds)
         wanted = list(fusionSetups)
         count = 0
         for setup in cls._items:
@@ -57,10 +58,31 @@ class Setups(SetupsHeader, SetupsBody, SetupsTail, metaclass=_SetupsMeta):
                     hit = False
                 if hit:
                     break
+            picked = None if hit else {o.operationId for o in setup.allOperations} & operationIds
+            setup.SetOperationFilter(picked)
+            hit = hit or bool(picked)
             setup.Select(hit)
             setup.SetRequested(hit)
             count += 1 if hit else 0
         return count
+
+    @classmethod
+    def Choice(cls) -> list:
+        """What is chosen now, to put back with ``Restore`` after a reload."""
+        return [(setup._setup, setup.isSelected, setup.isRequested, setup.operationFilter) for setup in cls._items]
+
+    @classmethod
+    def Restore(cls, choice: list) -> bool:
+        """Choose exactly what ``choice`` holds. False if the document's
+        setups are no longer the same ones."""
+        if len(choice) != len(cls._items) or any(
+                setup._setup != saved[0] for setup, saved in zip(cls._items, choice)):
+            return False
+        for setup, (_, selected, requested, operationIds) in zip(cls._items, choice):
+            setup.Select(selected)
+            setup.SetRequested(requested)
+            setup.SetOperationFilter(operationIds)
+        return True
 
     @classmethod
     def RefreshState(cls) -> None:
