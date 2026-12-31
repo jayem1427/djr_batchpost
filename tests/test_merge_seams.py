@@ -132,3 +132,17 @@ def test_temporary_file_name_comment_is_dropped_whatever_its_case(env):
     texts = {"a": ["%", "(@STEM@)"] + HEADER[1:] + CUT + END}
     lines = code_lines(merged(env, texts))
     assert lines[2] == "(MACHINE)"
+
+
+@pytest.mark.parametrize("key, bad", [("OPERATIONS_GROUPING", "0"), ("END_CODES", ["M30"]),
+                                      ("LINE_SEQUENCE_DIGITS", "2"), ("OUTPUT_FOLDER", None)])
+def test_settings_of_the_wrong_type_fall_back_to_the_default(env, key, bad):
+    import json
+    name = getattr(env.Settings, key)
+    env.document([env.setup("S", [env.op("a")])])
+    stored = dict(env.Settings._items)
+    stored[name] = bad
+    const = env.mod("const").Const
+    env.doc.attributes.add(const.ATTR_GROUP, const.ATTR_NAME, json.dumps(stored))
+    env.Settings.Load(env.doc.attributes)
+    assert env.Settings(name) == env.Settings._defaultSettings[name]

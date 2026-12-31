@@ -169,10 +169,17 @@ class Settings(Constants, metaclass=_SettingsMeta):
             cls.SaveDefault()
         attr.add(Const.ATTR_GROUP, Const.ATTR_NAME, json.dumps(cls._items))
             
+    @staticmethod
+    def _sameType(value, default) -> bool:
+        """A hand-edited "0" or null must not pass for a number or a string."""
+        if type(default) in (int, float):
+            return type(value) in (int, float)
+        return type(value) is type(default)
+
     @classmethod
     def Update(cls, src, dst):
         for item in src:
-            if not (item in dst):
+            if not (item in dst) or not cls._sameType(dst[item], src[item]):
                 dst[item] = src[item]
         dst[Constants.VERSION] = src[Constants.VERSION]
 
