@@ -46,7 +46,7 @@ Z32.905
 Z31.953 F900.
 X12. Y20. Z31.5 F2000.
 X30. F2000.
-G1 Z35. F3600.
+G1 Z40. F3600.
 X50. Y25.
 Z31.953
 Z31.5 F900.
@@ -210,7 +210,7 @@ def test_writebody_restores_entry_link_and_exit(tmp_path):
     assert lines[i + 3] == "Z31.953 F900."
 
     # Link still restored, and its end marker restores F.
-    j = lines.index("G0 Z35. (Rapid movement start)")
+    j = lines.index("G0 Z40. (Rapid movement start)")
     assert lines[j + 1: j + 4] == ["X50. Y25.", "Z31.953", "G1 F3600. (Rapid movement end)"]
 
     # Exit: retract is a rapid, then back to feed before G53.
@@ -222,13 +222,14 @@ def test_writebody_restores_entry_link_and_exit(tmp_path):
     for line in lines:
         if "Rapid movement" in line:
             continue
-        assert line not in ("G94 G1 Z40. F3600.", "Z50.", "G1 Z35. F3600.")
+        assert line not in ("G94 G1 Z40. F3600.", "Z50.", "G1 Z40. F3600.")
 
 
 def test_link_followed_by_cutting_line_without_f_keeps_feed(tmp_path):
     """Latent bug #4: the cutting line after a restored link has no F. Before
     the fix the stripped F3600 was lost and it ran at an older feed."""
     path = _src(tmp_path, """
+        G0 Z3.
         G1 X0. Y0. Z-1. F500.
         G1 Z5. F3600.
         X40. Y0.
@@ -236,9 +237,10 @@ def test_link_followed_by_cutting_line_without_f_keeps_feed(tmp_path):
         X60.
         M30
     """)
-    lines = _write(path, tail_start=5, min_dist=5)
+    lines = _write(path, tail_start=6, min_dist=5)
     i = lines.index("G0 Z5. (Rapid movement start)")
-    assert lines[i + 1: i + 4] == ["X40. Y0.", "Z-0.5", "G1 F3600. (Rapid movement end)"]
+    # No slower descent follows Z-0.5, so it stays at the (restored) feed.
+    assert lines[i + 1: i + 4] == ["X40. Y0.", "G1 F3600. (Rapid movement end)", "Z-0.5"]
     assert lines[i + 4] == "X60."
 
 
