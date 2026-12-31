@@ -412,8 +412,9 @@ def install(posts_log: list):
             pass
 
     core.Application = Application
+    core.CommandInput = Input
     for name in ("CommandCreatedEventArgs", "CommandEventArgs", "InputChangedEventArgs", "ValidateInputsEventArgs",
-                 "CommandInput", "BoolValueCommandInput", "DropDownCommandInput", "StringValueCommandInput",
+                 "BoolValueCommandInput", "DropDownCommandInput", "StringValueCommandInput",
                  "TextBoxCommandInput", "Attributes", "Event", "Command", "CommandInputs"):
         setattr(core, name, object)
 
