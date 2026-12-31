@@ -10,6 +10,12 @@ class EventRegistry:
     _last_values: dict[str, object] = {}
 
     @classmethod
+    def clear(cls):
+        """Forget the handlers and values of a previous dialog."""
+        cls._registry.clear()
+        cls._last_values.clear()
+
+    @classmethod
     def register(cls, inputOrId: Union[adsk.core.CommandInput, str], callback: Callable[..., Any]):
         """Register a callback for an input object or input id.
         Callback signature: callback(input_obj, args) or callback(args)."""

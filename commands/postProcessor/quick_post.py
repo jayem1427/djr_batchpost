@@ -280,6 +280,8 @@ class QuickPostCommand:
                 Settings.Save(plan["doc"].attributes)
                 Programs.Load(plan["cam"])
                 program = Programs.Current
+                if program is None or program._program != created:
+                    raise RuntimeError("the new NC Program isn't ready to post")
                 plan["program"] = program
                 inputs.itemById(_INFO).formattedText = cls._info_text(plan)
             ui.activeSelections.clear()
@@ -319,16 +321,17 @@ class QuickPostCommand:
                                                    auto_program.TEMP_PROGRAM_NAME)
                 Settings(Settings.NC_PROGRAM, temp.name)
                 Programs.Load(cam)
+                # Only the program just created will do: Load picks another
+                # one if this one is unusable.
                 program = Programs.Current
-                if program is None or not program.canProcess:
+                if program is None or program._program != temp or not program.canProcess:
                     ui.messageBox(Strings("Created an NC Program, but it isn't ready to post. Open DJR Batch Post to check it."), config.CMD_NAME)
                     return
             if context_setups:
                 if Setups.SelectOnly(context_setups) == 0:
                     ui.messageBox(Strings("Couldn't find the right-clicked setup. Try again."), config.CMD_NAME)
                     return
-            if not Setups.hasSelected or Setups.Count == 0:
-                ui.messageBox(Strings("No setups to post. Unsuppress a setup or fix its errors, then try again."), config.CMD_NAME)
+            if not post_runner.confirm_setups(ui):
                 return
 
             rotate = bool(Settings(Settings.ROTATE_A_AXIS))

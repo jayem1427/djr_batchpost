@@ -344,10 +344,11 @@ def install(posts_log: list):
             folder = Path(p.itemByName("nc_program_output_folder").value.value)
             name = p.itemByName("nc_program_filename").value.value
             lines = ["%", "(fake post)", ]
-            for op in self.operations:
+            cutting = [op for op in self.operations if op.tool is not None]  # manual NC has none
+            for op in cutting:
                 lines.append(f"(T{op.tool.parameters.itemByName('tool_number').value.value} {op.tool.description})")
             lines += ["G90 G94 G17", "G21"]
-            for op in self.operations:
+            for op in cutting:
                 t = op.tool.parameters.itemByName('tool_number').value.value
                 lines += [f"({op.name})", "M9", f"T{t} M6", "S12000 M3", "G0 X0 Y0", "G0 Z5", "G1 Z-1 F300",
                           "G1 X10 Y0 F800", "G1 Z25 F800", "G1 X60 Y40 F800", "G1 Z-1 F800", "G1 X70 F800", "G0 Z5"]
@@ -412,8 +413,9 @@ def install(posts_log: list):
             pass
 
     core.Application = Application
+    core.CommandInput = Input
     for name in ("CommandCreatedEventArgs", "CommandEventArgs", "InputChangedEventArgs", "ValidateInputsEventArgs",
-                 "CommandInput", "BoolValueCommandInput", "DropDownCommandInput", "StringValueCommandInput",
+                 "BoolValueCommandInput", "DropDownCommandInput", "StringValueCommandInput",
                  "TextBoxCommandInput", "Attributes", "Event", "Command", "CommandInputs"):
         setattr(core, name, object)
 

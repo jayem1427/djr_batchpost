@@ -91,7 +91,8 @@ class Operations(Line, OperationsHeader, OperationsBody, OperationsTail):
     def SetOutputPath(self, path: Path) -> None:
         self._path = path
 
-    def SetFileName(self, fileName: str) -> None:
+    def PlanFileName(self, fileName: str) -> None:
+        """The one file of this setup (Single file and Group on setup)."""
         self._fileName = fileName
 
     @property
@@ -100,34 +101,3 @@ class Operations(Line, OperationsHeader, OperationsBody, OperationsTail):
 
     def SetFileExtension(self, fileExtension: str) -> None:
         self._fileExtension = fileExtension
-
-
-    def _setOperationFileName(self, operation, toolIdIndex) -> None:
-        
-        operation.SetFileName(self._fileName)
-
-        if Settings(Settings.OPERATIONS_GROUPING) in [Settings.OperationsGroupings.SINGLE_FILE, 
-                                                       Settings.OperationsGroupings.SETUP]:
-            return
-        
-        fileNumber = str((operation.index + 1)).rjust(Settings(Settings.FILE_SEQUENCE_DIGITS), '0')
-
-        if Settings(Settings.NUMERIC_NAME):
-            # Bump up the file name for the next operation if numeric naming is set
-            self._fileName = str(int(self._fileName) + 1).rjust(Settings(Settings.FILE_SEQUENCE_DIGITS), '0')
-        else:
-            if Settings(Settings.OPERATIONS_GROUPING) == Settings.OperationsGroupings.SETUP_AND_TOOL:
-                # For setup and tool grouping, use the tool number as 
-                # the file name, and append an index if there are 
-                # multiple operations with the same tool
-                toolIdStr = f"T{operation.toolId}{'_' + str(toolIdIndex) if toolIdIndex > 1 else ''}"
-                if Settings(Settings.FILE_SEQUENCE):
-                    toolIdStr = f"{fileNumber}_{toolIdStr}"
-                operation.SetFileName(Utils.sanitizeFilename(f"{self._fileName}_{toolIdStr}", preserveExtension = False))
-            elif Settings(Settings.OPERATIONS_GROUPING) == Settings.OperationsGroupings.PER_OPERATION:
-                # For per operation grouping, use the operation name as
-                # the file name
-                if Settings(Settings.FILE_SEQUENCE):
-                    operation.SetFileName(Utils.sanitizeFilename(f"{fileNumber}_{operation.name}", preserveExtension = False))
-                else:
-                    operation.SetFileName(Utils.sanitizeFilename(operation.name, preserveExtension = False))

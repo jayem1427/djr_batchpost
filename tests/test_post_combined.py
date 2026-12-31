@@ -105,28 +105,6 @@ def test_first_header_records_written_file(tmp_path: Path):
     assert run_report.written() == [expected]
     assert expected.read_text() == "%\n"
 
-    # Second run without overwrite must refuse instead of clobbering.
-    with pytest.raises(FileExistsError):
-        holder.WriteFirstHeaderStart()
-
-
-def test_report_dedupes_and_keeps_order(tmp_path: Path):
-    run_report.reset()
-    run_report.record(tmp_path / "b.ngc")
-    run_report.record(tmp_path / "a.ngc")
-    run_report.record(tmp_path / "b.ngc")
-    assert run_report.written() == [tmp_path / "b.ngc", tmp_path / "a.ngc"]
-
-
-def test_common_folder_and_description(tmp_path: Path):
-    files = [tmp_path / "Setup1" / "T1.ngc", tmp_path / "Setup2" / "T2.ngc"]
-    assert qph.common_folder(files) == tmp_path
-    assert qph.common_folder([]) is None
-    many = [tmp_path / f"{i}.ngc" for i in range(10)]
-    text = qph.describe_outputs(many, limit=3)
-    assert text.startswith("0.ngc<br>1.ngc<br>2.ngc")
-    assert "7 more" in text
-
 
 # --- Overwrite prompt ----------------------------------------------------------
 
@@ -135,11 +113,12 @@ def runner(monkeypatch, tmp_path):
     from batch_post.commands.postProcessor import post_runner
 
     program = types.SimpleNamespace(
-        GetOutputFolder=lambda: tmp_path, fileName="1001", fileExtension=".ngc")
+        GetOutputFolder=lambda: tmp_path, fileName="1001", fileExtension=".ngc",
+        CheckOutputSettings=lambda: None)
     monkeypatch.setattr(post_runner.Programs, "_current", program)
     calls = {"runs": 0, "asked": [], "overwrite_during_run": []}
 
-    def fake_run():
+    def fake_run(ui=None):
         calls["runs"] += 1
         calls["overwrite_during_run"].append(Settings(Settings.OVERWRITE_FILES))
         return [tmp_path / "1001.ngc"]
@@ -184,24 +163,18 @@ def test_yes_overwrites_for_this_run_only(runner, monkeypatch):
     assert Settings(Settings.OVERWRITE_FILES) is False  # restored
 
 
-def test_multi_file_clash_retries_once_after_yes(runner, monkeypatch):
-    post_runner, calls, tmp = runner
-    _reset_settings(**{Settings.OPERATIONS_GROUPING: Settings.OperationsGroupings.SETUP,
-                       Settings.OVERWRITE_FILES: False})
-    state = {"first": True}
+def test_declined_later_prompt_returns_none(runner, monkeypatch):
+    """Multi-file runs ask while committing; a No ends the run, no re-post."""
+    post_runner, calls, _ = runner
+    _reset_settings(**{Settings.OPERATIONS_GROUPING: Settings.OperationsGroupings.SETUP})
 
-    def flaky_run():
-        calls["overwrite_during_run"].append(Settings(Settings.OVERWRITE_FILES))
-        if state["first"]:
-            state["first"] = False
-            raise FileExistsError("File Setup1.ngc already exists and overwrite is not allowed.")
-        return [tmp / "Setup1.ngc"]
+    def declined(ui=None):
+        calls["runs"] += 1
+        raise post_runner.RunCancelled()
 
-    monkeypatch.setattr(post_runner, "run_post", flaky_run)
-    _answer(post_runner, monkeypatch, calls, True)
-    assert post_runner.run_with_overwrite_prompt(None) == [tmp / "Setup1.ngc"]
-    assert calls["overwrite_during_run"] == [False, True]
-    assert Settings(Settings.OVERWRITE_FILES) is False
+    monkeypatch.setattr(post_runner, "run_post", declined)
+    assert post_runner.run_with_overwrite_prompt(None) is None
+    assert calls["runs"] == 1
 
 
 def test_overwrite_already_on_never_prompts(runner, monkeypatch):

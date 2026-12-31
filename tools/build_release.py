@@ -31,7 +31,7 @@ INCLUDE_FILES = [
 ]
 INCLUDE_DIRS = ["commands", "lib", "resources/branding"]
 EXCLUDE_PARTS = {"__pycache__", ".DS_Store"}
-EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".settings", ".xcf"}
+EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".settings", ".xcf", ".bad", ".tmp"}
 
 
 def read_versions() -> tuple[str, str]:

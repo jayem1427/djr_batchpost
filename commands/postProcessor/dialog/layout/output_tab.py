@@ -8,6 +8,31 @@ from ...programs import Programs
 
 from ..dialog_constants import PostDialogConstants
 
+def typed_folder(text):
+    """The folder typed into the output field, or None if it can't be used."""
+    text = (text or "").strip().strip('"').strip()
+    if not text:
+        return None
+    path = Path(text)
+    try:
+        if not path.is_absolute() or (path.exists() and not path.is_dir()):
+            return None
+    except (OSError, ValueError):
+        return None
+    return path
+
+
+def apply_typed_folder(folderInput) -> None:
+    """Make the run use what the output folder field shows."""
+    path = typed_folder(folderInput.value)
+    folderInput.isValueError = path is None
+    if path is None or Programs.Current is None:
+        return
+    current = Programs.Current.GetOutputFolder()
+    if path != current and path != current.resolve():
+        Programs.Current.SetOutputFolder(path)
+
+
 class OutputTab(PostDialogConstants):
     @classmethod
     def create(cls, inputs):
@@ -55,6 +80,7 @@ class OutputTab(PostDialogConstants):
                 pass # Every now and then the setting of the value gets an error that the object is no longer valid. Ignore and move on for now.           
 
         EventRegistry.register(programDropdown, setoutputFolder)
+        EventRegistry.register(cls._OUTPUT_FOLDER_ID, apply_typed_folder)
         setoutputFolder(programDropdown) # initialize state based on current program selection
 
         outputFolderTable.addCommandInput(outputFolder, 1, 0)

@@ -13,11 +13,6 @@ class SetupsTail():
             if lastSetup is not None:
                 lastSetup.WriteTail()
         else: # SETUP, SETUP_AND_TOOL, PER_OPERATION
-            fileName = None
             for setup in cls.selected:
-                if Settings(Settings.NUMERIC_NAME) and fileName is not None:
-                    setup.SetFileName(fileName)
                 setup.WriteTail()
-                if Settings(Settings.NUMERIC_NAME):
-                    fileName = setup._operations.fileName
     

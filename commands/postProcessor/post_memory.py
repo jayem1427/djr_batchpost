@@ -9,6 +9,7 @@ libraries. Nothing in here imports ``adsk``; library objects are passed in.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -32,10 +33,15 @@ def load(file: Optional[Path] = None) -> dict:
 
 def save(info: dict, file: Optional[Path] = None) -> None:
     file = file or _FILE
+    temp = Path(file).with_name(Path(file).name + ".tmp")
     try:
-        Path(file).write_text(json.dumps(info, indent=2), encoding="utf-8")
+        temp.write_text(json.dumps(info, indent=2), encoding="utf-8")
+        os.replace(temp, file)
     except Exception:
-        pass
+        try:
+            temp.unlink()
+        except OSError:
+            pass
 
 
 def describe_post(post_configuration, output_folder: Optional[str] = None) -> dict:

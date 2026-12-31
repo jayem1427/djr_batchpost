@@ -2,6 +2,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, ClassVar, Optional
 
+import adsk
 import adsk.cam
 
 from .program import Program
@@ -24,6 +25,7 @@ class Programs(metaclass=_ProgramsMeta):
     _current: Optional[Program] = None
     _items: list[Program] = []
     _cam: adsk.cam.CAM = None
+    GENERATION_TIMEOUT = 30 * 60
     if TYPE_CHECKING:
         # Help type checkers/IDE infer the type of Programs.Current (runtime uses @classproperty)
         Current: ClassVar[Optional["Program"]]
@@ -60,5 +62,15 @@ class Programs(metaclass=_ProgramsMeta):
         """Ensure that the toolpath for the given setup is generated."""
         if not cls._cam.checkToolpath(setup):
             genStat = cls._cam.generateToolpath(setup)
+            deadline = time.monotonic() + cls.GENERATION_TIMEOUT
             while not genStat.isGenerationCompleted:
+                if time.monotonic() > deadline:
+                    raise TimeoutError(
+                        f"Toolpath generation for '{getattr(setup, 'name', '?')}' did not finish within "
+                        f"{cls.GENERATION_TIMEOUT / 60:.0f} minutes. Nothing was posted; generate the "
+                        "toolpaths in Fusion and try again.")
+                # Let Fusion process its events, or generation can stall.
+                pump = getattr(adsk, "doEvents", None)
+                if pump is not None:
+                    pump()
                 time.sleep(.1)

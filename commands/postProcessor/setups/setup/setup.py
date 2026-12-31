@@ -19,14 +19,26 @@ class Setup(SetupHeader, SetupBody, SetupTail):
     def __init__(self, setup: adsk.cam.Setup, index: int, markSelected: bool = False):
         self._setup: adsk.cam.Setup = setup
         self._index: int = index
-        self._isSelected: bool = markSelected or self._setup.isSelected
+        self._requested: bool = bool(self._setup.isSelected)  # picked by the user
+        self._isSelected: bool = markSelected or self._requested
+        self._hasError: bool = setup is None or bool(setup.hasError)
         self._operations: Optional[Operations] = None
         self._origin: Optional[adsk.core.Point3D] = None
         self._lineNumber: int = 0
 
     @property
     def hasError(self) -> bool:
-        return self._setup is None or self._setup.hasError
+        return self._hasError
+
+    def RefreshState(self):
+        self._hasError = self._setup is None or bool(self._setup.hasError)
+
+    @property
+    def isRequested(self) -> bool:
+        return self._requested
+
+    def SetRequested(self, value: bool):
+        self._requested = value
     
     @property
     def index(self) -> int:
@@ -102,7 +114,7 @@ class Setup(SetupHeader, SetupBody, SetupTail):
         self._operations.SetOutputPath(path)
 
     def SetFileName(self, fileName: str):
-        self._operations.SetFileName(fileName)
+        """Names are fixed by Setups.PlanOutputs; kept for existing callers."""
 
     def SetFileExtension(self, fileExtension: str):
         self._operations.SetFileExtension(fileExtension)
