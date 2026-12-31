@@ -84,3 +84,38 @@ def test_a_program_end_in_the_middle_is_refused(env, end, codes):
 
 def test_single_operation_with_unlisted_end_code_still_posts(env):
     assert "M2" in merged(env, {"a": HEADER + CUT + ["M2", "%"]})
+
+
+def a_axis(angle):
+    return (HEADER + ["G53 G0 Z0.", "T1 M600", f"G0 A{angle}.", "S12000 M3", "G54", "G0 X0 Y0",
+                      "G43 Z15. H1", "G1 Z-1. F300", "G53 G0 Z0."]
+            + (["G0 A0."] if angle else []) + END)
+
+
+def a_axis(angle):
+    return (HEADER + ["G53 G0 Z0.", "T1 M600", f"G0 A{angle}.", "S12000 M3", "G54", "G0 X0 Y0",
+                      "G43 Z15. H1", "G1 Z-1. F300", "G53 G0 Z0."]
+            + (["G0 A0."] if angle else []) + END)
+
+
+@pytest.mark.parametrize("grouping", ["SINGLE_FILE", "PER_OPERATION"])
+def test_return_to_a0_survives_after_an_indexed_operation(env, grouping):
+    value = getattr(env.G, grouping)
+    files, error = posted(env, {"a": a_axis(0), "b": a_axis(90), "c": a_axis(0)},
+                          settings={env.Settings.OPERATIONS_GROUPING: value})
+    assert error is None, error
+    if grouping == "SINGLE_FILE":
+        lines = code_lines(env.files()["1001.ngc"].decode())
+        cut = lines[lines.index("(c)"):]
+        a_words = [x for x in lines[:lines.index("(c)")] + cut[:cut.index("G1 Z-1. F300")] if " A" in x]
+        assert a_words[-1] == "G0 A0."
+        assert "G0 A0." in cut[:cut.index("G1 Z-1. F300")]
+    else:
+        assert all(b"A0." in data or b"A90." in data for data in env.files().values())
+
+
+def test_setup_rotation_is_refused_when_the_post_moves_a_itself(env):
+    files, error = posted(env, {"a": a_axis(90), "b": a_axis(0)},
+                          settings={env.Settings.ROTATE_A_AXIS: True})
+    assert error is not None and "A-axis" in str(error)
+    assert env.files() == {}

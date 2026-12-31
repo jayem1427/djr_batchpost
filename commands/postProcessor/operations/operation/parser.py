@@ -13,6 +13,7 @@ from ...gcode_helpers import (
     update_trailing_end_sequence,
 )
 from ...line import Line
+from .rapidsParser import RapidsParser
 from ...settings.settings import Settings
 
 class OperationParser(Line):
@@ -82,6 +83,11 @@ class OperationParser(Line):
         if self._bodyStartLine == -1:
             self._checkNoMotion(filePath)
         self._programEndInBody = self._findProgramEnd(filePath)
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
+            self._movesA = any(
+                letter in "Aa" and float(value) != 0
+                for line in operationFile
+                for letter, value in RapidsParser.WORD_RE.findall(strip_inline_comments(line)))
 
     def _findProgramEnd(self, filePath: Path) -> bool:
         """M2/M30 in the part that is copied even when more operations follow."""

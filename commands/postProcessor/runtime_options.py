@@ -9,6 +9,8 @@ from __future__ import annotations
 
 restore_rapid_moves: bool = False
 rapid_moves_minimum_distance: float = 20.0
+# The posted files turn the A axis themselves, so their A0 moves are real.
+post_moves_a: bool = False
 
 
 def sync_from_command_inputs(inputs) -> None:

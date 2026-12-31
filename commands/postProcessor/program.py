@@ -160,6 +160,7 @@ class Program():
 
         try:
             Setups.Parse(tmpPath)
+            Setups.CheckAAxis()
         finally:
             try:
                 self._program.operations = originalOperations

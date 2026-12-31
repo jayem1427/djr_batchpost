@@ -5,6 +5,7 @@ from typing import List, Iterator
 import adsk.cam
 from ..settings.settings import Settings
 from ..strings import Strings
+from .. import runtime_options
 
 from ....lib.fusionAddInUtils.general_utils import Utils, classproperty
 
@@ -89,6 +90,20 @@ class Setups(SetupsHeader, SetupsBody, SetupsTail, metaclass=_SetupsMeta):
             setup.Parse(tmpPath)
         return
     
+    @classmethod
+    def CheckAAxis(cls) -> None:
+        """
+        A posted A0 is only a leftover (and dropped) when no operation turns A.
+        Otherwise it returns A after an indexed operation and must be kept,
+        which can't be mixed with rotating A between setups here.
+        """
+        runtime_options.post_moves_a = any(
+            operation._movesA for setup in cls.selected for operation in setup._operations or [])
+        if runtime_options.post_moves_a and Settings(Settings.ROTATE_A_AXIS):
+            raise RuntimeError(Strings(
+                "The post already moves the A-axis in these operations. Turn off \"Rotate A-Axis between setups\" "
+                "and post again. Nothing was written."))
+
     @classmethod
     def getWCSAlignmentIssues(cls) -> tuple[bool, list[str], list[str]]:
         misalignedOrigin = []
