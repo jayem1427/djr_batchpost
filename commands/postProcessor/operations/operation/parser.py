@@ -3,6 +3,7 @@ from pathlib import Path
 
 from ...gcode_helpers import (
     code_in_list,
+    is_body_content,
     is_o_call_line,
     is_tail_gap_line,
     line_matches_end_codes,
@@ -56,6 +57,7 @@ class OperationParser(Line):
             line = operationFile.readline()
             self._toolCommentLine = -1
             self._tailStartLine = -1
+            self._bodyStartLine = -1
             lineNumber = -1
             inHeader = False
             processHeader = True
@@ -69,6 +71,9 @@ class OperationParser(Line):
                 if processHeader:
                     processHeader, inHeader = self._parseHeaderLine(line, lineNumber, inHeader)
                     processBody = not processHeader
+                    # The line that left the header may itself be code.
+                    if processBody and self._bodyStartLine == -1:
+                        self._parseBodyLine(line, lineNumber)
                 elif processBody:
                     self._parseBodyLine(line, lineNumber)
                 line = operationFile.readline()
@@ -152,7 +157,9 @@ class OperationParser(Line):
                         if aCode == 0.0:
                             # Found A-axis rotation move
                             self._rotationLine = lineNumber
-            if bodyMatch.group("T") is not None and self._bodyStartLine == -1:
+            # Anything that does something starts the body, not only the
+            # tool change: a manual NC stop or message may come first.
+            if self._bodyStartLine == -1 and (bodyMatch.group("T") is not None or is_body_content(line)):
                 # found body start
                 self._bodyStartLine = lineNumber
 

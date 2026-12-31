@@ -46,6 +46,18 @@ def is_tail_gap_line(line: str) -> bool:
     return stripped.startswith("(") and stripped.endswith(")")
 
 
+# Comments LinuxCNC acts on; they must not be lost with the dropped header.
+_ACTIVE_COMMENT_RE = re.compile(
+    r"\(\s*(?:MSG|DEBUG|PRINT|LOG|LOGOPEN|LOGAPPEND|LOGCLOSE|PROBEOPEN|PROBECLOSE|ABORT)\b", re.IGNORECASE)
+
+
+def is_body_content(line: str) -> bool:
+    """True for code, or a comment that does something (``(MSG, ...)``)."""
+    if is_percent_line(line):
+        return False
+    return bool(strip_inline_comments(line).strip() or _ACTIVE_COMMENT_RE.search(line))
+
+
 _O_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*(?:<[^>]*>|\d+)\s*CALL\b", re.IGNORECASE)
 
 
