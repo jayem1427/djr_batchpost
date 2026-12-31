@@ -72,7 +72,11 @@ def create_program(cam: adsk.cam.CAM, post, info: dict, file_name: str, display_
     _set(params, Parameters.OPEN_IN_EDITOR, False)
     ncInput.operations = [setup for setup in cam.setups if not setup.isSuppressed]
     program = cam.ncPrograms.add(ncInput)
-    program.postConfiguration = post
+    try:
+        program.postConfiguration = post
+    except BaseException:
+        delete_program(program)
+        raise
     return program
 
 
