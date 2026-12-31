@@ -118,7 +118,12 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
 
     def Parse(self, tmpPath: Path):
         from ...programs import Programs
-        from ...gcode_helpers import find_posted_output, snapshot_files, wait_for_post_output
+        from ...gcode_helpers import (
+            PostFailedError,
+            find_posted_output,
+            snapshot_files,
+            wait_for_post_output,
+        )
 
         name = uuid.uuid4().hex + Programs.Current.fileExtension
         self._tempFilePath = tmpPath / name
@@ -135,11 +140,17 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
         # Allow a few more loops than POST_RETRIES so short delays still
         # cover slow Fusion file flushes (historically ~5.5s with delay=0.1).
         maxLoops = max(retries * 3, 10)
-        posted = find_posted_output(self._tempFilePath, before=before)
+        def find_output(expected: Path):
+            try:
+                return find_posted_output(expected, before=before)
+            except PostFailedError as error:
+                raise Exception(f"Operation {self.name} post processing failed: {error}") from error
+
+        posted = find_output(self._tempFilePath)
         if posted is not None:
             self._tempFilePath = posted
         if not wait_for_post_output(self._tempFilePath, delay=delay, max_loops=maxLoops):
-            posted = find_posted_output(self._tempFilePath, before=before)
+            posted = find_output(self._tempFilePath)
             if posted is not None:
                 self._tempFilePath = posted
             if not wait_for_post_output(self._tempFilePath, delay=delay, max_loops=max(2, maxLoops // 3)):
@@ -154,4 +165,5 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
                     "If the post-processor reported an error, check Fusion's Text Commands window."
                 )
 
+        find_output(self._tempFilePath)  # a .failed file can appear while the output is written
         self._parseFile(self._tempFilePath)

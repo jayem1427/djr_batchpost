@@ -1,15 +1,21 @@
+import re
 from pathlib import Path
 
 from ...gcode_helpers import (
     code_in_list,
+    is_o_call_line,
     is_tail_gap_line,
     line_matches_end_codes,
+    strip_inline_comments,
     update_trailing_end_sequence,
 )
 from ...line import Line
 from ...settings.settings import Settings
 
 class OperationParser(Line):
+
+    # An axis word, or G0-G3.
+    _MOTION_RE = re.compile(r"[XYZ]\s*[+\-.]?[\d#\[]|G\s*0*[0-3](?![\d])", re.IGNORECASE)
 
     def _parseFile(self, filePath: Path):
         #region Header example
@@ -66,7 +72,22 @@ class OperationParser(Line):
                 elif processBody:
                     self._parseBodyLine(line, lineNumber)
                 line = operationFile.readline()
-        return # No tail found, so probably a handmade operation
+        if self._bodyStartLine == -1:
+            self._checkNoMotion(filePath)
+
+    def _checkNoMotion(self, filePath: Path):
+        """
+        Without a body nothing from this file is written, apart from a header.
+        Dropping an operation that has motion must never happen silently.
+        """
+        with filePath.open("r") as operationFile:
+            for line in operationFile:
+                if OperationParser._MOTION_RE.search(strip_inline_comments(line)):
+                    raise Exception(
+                        f"Operation {self.name}: no operation body was found in the posted file, "
+                        "although it contains motion. The body starts at the tool change (T word) "
+                        "after the header; check the post processor and the header end codes."
+                    )
 
     def _parseHeaderLine(self, line: str, lineNumber: int, inHeader: bool) -> tuple[bool, bool]:
         toolComment = OperationParser._TOOL_COMMENT_REG.search(line)
@@ -136,7 +157,9 @@ class OperationParser(Line):
                 self._bodyStartLine = lineNumber
 
             is_end = line_matches_end_codes(line, Settings.Get(Settings.END_CODES))
-            is_significant = (not is_end) and (not is_tail_gap_line(line))
+            # A subroutine call (park after job) keeps an open end-code run
+            # open, but doesn't start one.
+            is_significant = (not is_end) and (not is_tail_gap_line(line)) and (not is_o_call_line(line))
             self._tailStartLine = update_trailing_end_sequence(
                 self._tailStartLine,
                 is_end_code=is_end,

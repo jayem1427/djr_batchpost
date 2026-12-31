@@ -7,7 +7,8 @@ class OperationTail():
     def WriteTail(self, fileHandler: TextIO):
 
         with self._tempFilePath.open(FileModes.READ) as operationFile:
-            line = operationFile.readline()
+            # Without a tail there's nothing to write (row >= -1 would copy the whole file).
+            line = operationFile.readline() if self._tailStartLine != -1 else ""
             row = 0
             while len(line) != 0:
                 if row == self._tailStartLine: # Add an extra line marking where this operation tail starts

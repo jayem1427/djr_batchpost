@@ -30,6 +30,8 @@ class OperationHeader():
                     continue
                 elif row == self._toolCommentLine:
                     break
+                elif self._toolCommentLine == -1 and row > self._headerEndLine:
+                    break  # no tool comment: the header ends here, not at end of file
                 filtered = filter_merged_source_line(line)
                 if filtered is not None:
                     self._lineNumber = self._write(fileHandler, filtered, self._lineNumber)
@@ -50,6 +52,8 @@ class OperationHeader():
                 row += 1
 
     def WriteHeaderEnd(self, fileHandler: TextIO):
+        if self._toolCommentLine == -1:
+            return  # WriteHeaderStart already wrote the whole header
         with self._tempFilePath.open(FileModes.READ) as operationFile:
             line = operationFile.readline()
             row = 0
