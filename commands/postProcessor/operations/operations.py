@@ -85,7 +85,9 @@ class Operations(Line, OperationsHeader, OperationsBody, OperationsTail):
     def Parse(self, tmpPath: Path) -> None:
         for operation in self._operations:
             operation.Parse(tmpPath)
-        self._operationWithTail = next((operation for operation in self._operations if operation.hasTail), None)
+        # The merged file ends as its last operation did: a dry or manual-NC
+        # ending of an earlier one can differ.
+        self._operationWithTail = next((operation for operation in reversed(self._operations) if operation.hasTail), None)
         self._operationWithHeader = next((operation for operation in self._operations if operation.hasHeader), None)
 
     def SetOutputPath(self, path: Path) -> None:

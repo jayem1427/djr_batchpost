@@ -260,3 +260,17 @@ def test_posted_file_is_read_as_utf8_whatever_it_was(tmp_path, raw):
     path.write_bytes(raw)
     normalize_encoding(path)
     assert path.read_bytes() == "(45\u00b0 \u00d86)\n".encode("utf-8")
+
+
+def test_a_combined_toolpath_does_not_inherit_the_approach_height(tmp_path):
+    # Same tool twice in one posted file: no retract between them. The second
+    # one's lift at Z4.6 is below its own heights, not above the first one's.
+    text = "\n".join([
+        "G90 G94 G17", "G21", "T1 M600", "G54", "G0 X0 Y0", "G43 Z13.5 H1",
+        "G1 Z3.5 F5000", "Z0.5", "Z-3. F300", "X20. F900", "Z13.5 F5000",
+        "G0 X14. Y30.", "G1 Z5.5 F3000", "Z4. F400", "X29.",
+        "Z4.6 F3000", "X-40. Y34.", "Z4. F400", "X-25.",
+    ]) + "\n"
+    lines = _write(tmp_path, text)
+    assert "X-40. Y34." in lines
+    assert not any(line.startswith("G0 Z4.6") for line in lines)

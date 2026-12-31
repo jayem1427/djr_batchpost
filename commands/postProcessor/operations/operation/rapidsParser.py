@@ -329,6 +329,14 @@ class RapidsParser:
             state.approachPending = True
             state.approachFirst = None
             return
+        if (motion == cls.MOTION.G0 and not state.approachPending and not row[cls.K_SAW_Z]
+                and (row[cls.K_SAW_X] or row[cls.K_SAW_Y]) and not row[cls.K_BLOCKED]):
+            # The next toolpath of a combined post starts with no retract: the
+            # height of the one before says nothing about its own heights.
+            state.approach = row[cls.K_Z]
+            state.approachPending = row[cls.K_Z] is not None
+            state.approachFirst = None
+            return
         if not state.approachPending or not (cls._hasAxis(row) or row[cls.K_OPAQUE]):
             return
         if cls._isZOnlyDown(row, True):

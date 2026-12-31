@@ -146,3 +146,20 @@ def test_settings_of_the_wrong_type_fall_back_to_the_default(env, key, bad):
     env.doc.attributes.add(const.ATTR_GROUP, const.ATTR_NAME, json.dumps(stored))
     env.Settings.Load(env.doc.attributes)
     assert env.Settings(name) == env.Settings._defaultSettings[name]
+
+
+def test_the_merged_file_ends_as_its_last_operation_did(env):
+    # The first ending was used for the whole file: here it has no M9, so the
+    # last operation's coolant-off was lost (found by tests/test_oracle.py).
+    dry = ["N95 o<park_after_job> call", "N100 M30", "%"]
+    text = merged(env, {"a": HEADER + CUT + dry, "b": HEADER + CUT + END})
+    lines = code_lines(text)
+    assert lines[-4:] == ["(b)", "M9", "o<park_after_job> call", "M30"]
+
+
+def test_posted_line_numbers_keep_counting(env):
+    # Lines the post had numbered all got the same number.
+    text = merged(env, {"a": HEADER + CUT + END, "b": HEADER + CUT + END},
+                  settings={env.Settings.LINE_SEQUENCE: True})
+    numbers = [int(line.split()[0][1:]) for line in code_lines(text) if line.startswith("N")]
+    assert len(numbers) > 20 and numbers == sorted(set(numbers))
