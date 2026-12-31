@@ -34,6 +34,8 @@ commands/postProcessor/
   post_memory.py                      remember/find the post processor (pure, no adsk)
   quick_post_helpers.py               pure helpers: program preselection, output paths, file naming
   run_report.py                       records which output files a run wrote
+  output_writer.py                    moves finished files into place, rollback, clear-folder guard (pure)
+  rapid_report.py                     counts links per file for the header note and the result message
   program.py / programs.py            wrapper around Fusion NCProgram(s); Process() and Generate()
   setups/ operations/                 posting each operation to a temp file, parsing, merging
   operations/operation/rapidsParser.py  "Restore rapid moves" (links, entries, exits)
@@ -58,6 +60,7 @@ python tools/fusion_sim/run_all.py     # builds the zip, runs both end-to-end si
 python tools/build_release.py --check  # manifest/config versions match, CHANGELOG has the section
 ```
 
+- `tests/test_oracle.py` runs random jobs (`post_emulator.py`) through the real merge and compares every move with an independent interpreter (`gcode_oracle.py`). Longer run: `python -m tests.test_oracle [seconds] [seed]`. `tests/e2e.py` is the fake-Fusion fixture.
 - The sims (`sim_core.py`, `sim_one_click.py`) exercise start/stop, toolbar and right-click wiring, NC Program auto-creation, posting, overwrite prompts and output files. Extend `fake_fusion.py` when you touch new Fusion API surface.
 - `*.ngc` captures (`1001.ngc`, `Setup1.ngc`) are gitignored, so the tests that use them are skipped in CI. Put new G-code cases **inline** in the tests (see `tests/test_rapid_entries_exits.py`).
 - None of this replaces a real Fusion run. Be explicit about what you verified in Fusion versus only in tests or the simulation.
@@ -87,6 +90,9 @@ Copy the changed files (or the unzipped `dist/` build) into the installed add-in
 ## Invariants: don't break these
 
 - **`Const.ATTR_GROUP` must stay `"BatchPost_Post_Processor"`** (via `CMD_DEF_ID`). Every saved document's settings live under that key. A test guards it.
+- **Files:** `Program.Generate` builds everything in a temp folder; only `output_writer.commit` touches the output folder (all or nothing, with rollback). Names are decided once, in `Setups.PlanOutputs`. Both buttons call `post_runner.confirm_setups` first.
+- **Merge endings:** the file ends with its *last* operation's tail; `OperationsTail.WriteFirstTail` adds `M9` when an earlier operation used coolant and that tail has none. `Setups.CheckProgramEnds` refuses a merge with M2/M30 before the last operation.
+- Posted files are normalised to UTF-8 (`normalize_encoding`) and always read and written as UTF-8.
 - `Settings.Set()` changes only the document copy. The defaults file is written by `SaveDefault()` (the *Save as default settings* button), or once on first run.
 - `Settings.Load()` on a document with no saved settings starts from the defaults, never from the previously used document.
 - `Program.Process()` restores the NC Program's operation list afterwards. Posting changes it one group at a time.
@@ -100,8 +106,9 @@ Copy the changed files (or the unzipped `dist/` build) into the installed add-in
 
 Converting a move that cuts into a `G0` can crash the machine, so these rules are intentionally conservative:
 
-- **Link:** G1 Z-only up → 1 to 3 XY moves → Z-only down, with no arcs. The end moves back off a feed plunge. *Minimum rapid move distance* applies.
-- **Entry:** the run must start right after a G0 move with a Z-only G1 descent that has an F word. Lines are rapids up to (but not including) the line that sets a **different** F. If no different F follows, nothing is converted, so a single feed plunge after a rapid (drilling) stays G1.
+- **Fail closed.** `rapidsParser` tokenizes words itself. A/B/C words, `#`, `[`, O-words, G91 and G93 block a line; flow-control O-words block the file.
+- **Link:** G1 Z-only up → 1 to 3 level XY moves → Z-only down, no arcs. The travel height must be at or above the approach height and strictly above every other XY feed move in the file. The final descent becomes a rapid only if the next line is a Z-only descent with a *slower* F. *Minimum rapid move distance* applies (mm, converted for G20).
+- **Entry:** right after a G0 move, Z-only G1 descents up to (not including) the line that sets a **slower** F, and only if XY motion follows the plunge (otherwise it may be a two-feed hole). No slower F, nothing converted.
 - **Exit:** Z-only G1 rise(s) that are the last motion before a G0 move, `G53`/`G28`/`G30`, or the end of the operation.
 - Entries and exits ignore the minimum distance. Links take priority when segments overlap.
 - The end marker restores the last F that was removed: `G1 F<value> (Rapid movement end)`. This keeps the active feed exactly as the original program had it.
@@ -123,6 +130,7 @@ Converting a move that cuts into a `G0` can crash the machine, so these rules ar
 
 - **Verified in the real Fusion:** both toolbar buttons appear, the setup right-click entry appears, and the add-in starts and stops cleanly.
 - **Verified only in tests and the simulation:** automatic NC Program creation and the post library search, an actual right-click post, and the issue #5 rapid rules. The first real post should be checked in a G-code viewer and air-cut.
+- **v1.5.0** (issues #8 to #12) is verified only in tests, the simulation and the oracle. The add-in installed on the owner's PC seems to hold local changes that were never pushed (his posted files park once, the v1.4.0 code would not): compare before overwriting it.
 - **Released:** up to `v1.3.0` (Configure). `v1.4.0` is on `main`, ready to tag.
 - **Branches:** only `main`. The old `djr_batchpost` and `cursor/4th-axis-without-machine-d9ab` branches were merged into it and then deleted.
 - **Configure (v1.3.0)** is verified only in tests and the simulation: where the button lands, the dialog inputs, and the folder picker still need checking in real Fusion. Its *apply to this document* path had a bug (str passed to `SetOutputFolder`), fixed in 1.4.0.

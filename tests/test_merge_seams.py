@@ -163,3 +163,15 @@ def test_posted_line_numbers_keep_counting(env):
                   settings={env.Settings.LINE_SEQUENCE: True})
     numbers = [int(line.split()[0][1:]) for line in code_lines(text) if line.startswith("N")]
     assert len(numbers) > 20 and numbers == sorted(set(numbers))
+
+
+def test_coolant_is_stopped_when_the_last_operation_does_not(env):
+    # Whole-job MQL with a probing operation last: posted alone it writes no M9.
+    wet = CUT[:5] + ["M8"] + CUT[5:]
+    lines = code_lines(merged(env, {"a": HEADER + wet + END, "probe": HEADER + CUT + END[1:]}))
+    off = [i for i, line in enumerate(lines) if line == "M9"]
+    assert len(off) == 1 and off[0] < next(i for i, line in enumerate(lines) if "park" in line)
+
+
+def test_no_coolant_off_is_added_to_a_dry_program(env):
+    assert "M9" not in code_lines(merged(env, {"a": HEADER + CUT + END[1:], "b": HEADER + CUT + END[1:]}))
