@@ -58,7 +58,7 @@ def confirm_safety(ui, rotate_a_axis: bool) -> bool:
         msg = '<i><u>Warning:</u></i><p>'
         msg += f"The selected machine '{Programs.Current.machineName}' does not support A axis rotation, but the following setups require A axis rotation:<p>"
         for setupName, angle in setups:
-            msg += f"{setupName} ({angle}°)<p>"
+            msg += f"{escape(setupName)} ({angle}°)<p>"
         msg += "Using 4th axis rotation while the machine doesn't support it may result in unexpected results, including damage to property and person.<p>"
         msg += "Do NOT use the result from this plug-in unless you have personally verified that the result can be used.<p>"
         res = ui.messageBox(msg,
@@ -80,7 +80,7 @@ def confirm_rotated_setups_without_a_axis(ui, rotate_a_axis: bool) -> bool:
     if not needsRotation or rotate_a_axis:
         return True
     listing = ''.join(Strings("<li>{name}: {degrees}°</li>").format(name=name, degrees=degrees)
-                      for name, degrees in rotatedSetups)
+                      for name, degrees in ((escape(n), d) for n, d in rotatedSetups))
     msg = Strings("These setups are rotated relative to the first selected setup. Without A-axis rotation, combining them into one file may produce unexpected motion.<p>Rotated setups:<ul>{rotatedSetups}</ul><p>Do you want to continue?").format(rotatedSetups=listing)
     res = ui.messageBox(msg, config.CMD_NAME,
                         adsk.core.MessageBoxButtonTypes.OKCancelButtonType,
@@ -222,7 +222,7 @@ def report_success(ui, outputs: list[Path]) -> None:
     auto_program.remember(Programs.Current)  # so new documents can get an NC Program automatically
     folder = common_folder(outputs) or Programs.Current.GetOutputFolder()
     msg = Strings("Wrote {count} file(s) to:<br>{folder}<p>{files}<p>Open the folder?").format(
-        count=len(outputs), folder=str(folder), files=describe_outputs(outputs))
+        count=len(outputs), folder=escape(str(folder)), files=describe_outputs(outputs))
     res = ui.messageBox(msg, config.CMD_NAME,
                         adsk.core.MessageBoxButtonTypes.YesNoButtonType,
                         adsk.core.MessageBoxIconTypes.InformationIconType)

@@ -30,7 +30,8 @@ INCLUDE_FILES = [
     "CHANGELOG.md",
 ]
 INCLUDE_DIRS = ["commands", "lib", "resources/branding"]
-EXCLUDE_PARTS = {"__pycache__", ".DS_Store"}
+# remembered_post.json is this PC's own setting, not part of the add-in.
+EXCLUDE_PARTS = {"__pycache__", ".DS_Store", "remembered_post.json"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".settings", ".xcf", ".bad", ".tmp"}
 
 
