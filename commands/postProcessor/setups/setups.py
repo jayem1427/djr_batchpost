@@ -4,6 +4,8 @@ from typing import List, Iterator
 
 import adsk.cam
 from ..settings.settings import Settings
+from ..strings import Strings
+from .. import runtime_options
 
 from ....lib.fusionAddInUtils.general_utils import Utils, classproperty
 
@@ -88,6 +90,20 @@ class Setups(SetupsHeader, SetupsBody, SetupsTail, metaclass=_SetupsMeta):
             setup.Parse(tmpPath)
         return
     
+    @classmethod
+    def CheckAAxis(cls) -> None:
+        """
+        A posted A0 is only a leftover (and dropped) when no operation turns A.
+        Otherwise it returns A after an indexed operation and must be kept,
+        which can't be mixed with rotating A between setups here.
+        """
+        runtime_options.post_moves_a = any(
+            operation._movesA for setup in cls.selected for operation in setup._operations or [])
+        if runtime_options.post_moves_a and Settings(Settings.ROTATE_A_AXIS):
+            raise RuntimeError(Strings(
+                "The post already moves the A-axis in these operations. Turn off \"Rotate A-Axis between setups\" "
+                "and post again. Nothing was written."))
+
     @classmethod
     def getWCSAlignmentIssues(cls) -> tuple[bool, list[str], list[str]]:
         misalignedOrigin = []
@@ -208,6 +224,22 @@ class Setups(SetupsHeader, SetupsBody, SetupsTail, metaclass=_SetupsMeta):
                 else:
                     stem = numbered(operation.index, operation.name)
                 operation.SetFileName(claim(where, Utils.sanitizeFilename(stem, preserveExtension=False)))
+
+    @classmethod
+    def CheckProgramEnds(cls) -> None:
+        """Refuse a merge that would end the program before its last operation."""
+        files: dict = {}
+        for setup in cls.selected:
+            for operation in setup._operations or []:
+                if operation.hasBody:
+                    files.setdefault((setup._operations._path, operation.fileName), []).append(operation)
+        for operations in files.values():
+            for operation in operations[:-1]:
+                if operation._programEndInBody:
+                    raise RuntimeError(Strings(
+                        "Operation {name} has a program end (M2 or M30) that would end the merged file early. "
+                        "Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written."
+                    ).format(name=operation.name))
 
     @classproperty
     def tools(cls) -> list[adsk.cam.Tool]:

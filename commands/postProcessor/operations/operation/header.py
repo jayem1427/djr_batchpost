@@ -28,7 +28,8 @@ class OperationHeader():
             while len(line) != 0:
                 # It's the temporary file name, so ignore it as the 
                 # real name will be written later
-                if line == f"({self._tempFilePath.stem})\n": 
+                # The post may write it in capitals.
+                if line.strip().casefold() == f"({self._tempFilePath.stem})".casefold():
                     line = operationFile.readline()
                     row += 1
                     continue

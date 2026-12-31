@@ -58,7 +58,7 @@ def confirm_safety(ui, rotate_a_axis: bool) -> bool:
         msg = '<i><u>Warning:</u></i><p>'
         msg += f"The selected machine '{Programs.Current.machineName}' does not support A axis rotation, but the following setups require A axis rotation:<p>"
         for setupName, angle in setups:
-            msg += f"{setupName} ({angle}°)<p>"
+            msg += f"{escape(setupName)} ({angle}°)<p>"
         msg += "Using 4th axis rotation while the machine doesn't support it may result in unexpected results, including damage to property and person.<p>"
         msg += "Do NOT use the result from this plug-in unless you have personally verified that the result can be used.<p>"
         res = ui.messageBox(msg,
@@ -80,7 +80,7 @@ def confirm_rotated_setups_without_a_axis(ui, rotate_a_axis: bool) -> bool:
     if not needsRotation or rotate_a_axis:
         return True
     listing = ''.join(Strings("<li>{name}: {degrees}°</li>").format(name=name, degrees=degrees)
-                      for name, degrees in rotatedSetups)
+                      for name, degrees in ((escape(n), d) for n, d in rotatedSetups))
     msg = Strings("These setups are rotated relative to the first selected setup. Without A-axis rotation, combining them into one file may produce unexpected motion.<p>Rotated setups:<ul>{rotatedSetups}</ul><p>Do you want to continue?").format(rotatedSetups=listing)
     res = ui.messageBox(msg, config.CMD_NAME,
                         adsk.core.MessageBoxButtonTypes.OKCancelButtonType,
@@ -150,7 +150,31 @@ def confirm_setups(ui) -> bool:
               for setup in Setups.selected for name in _broken_operations(setup._setup)]
     if broken and not _ask_continue(ui, Strings("These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.").format(operations="".join(broken))):
         return False
+
+    clashes = "".join(f"<li>T{number}: {escape(' / '.join(tools))}</li>" for number, tools in _tool_number_clashes(Setups.selected))
+    if clashes and not _ask_continue(ui, Strings("Different tools share a tool number:<ul>{tools}</ul>The machine will not stop to change between them. Post anyway?").format(tools=clashes)):
+        return False
     return True
+
+
+def _tool_number_clashes(setups) -> list:
+    """(number, [tool, ...]) for each number used by more than one tool."""
+    seen: dict = {}
+    for setup in setups:
+        for operation in getattr(setup._setup, "allOperations", []):
+            try:
+                if operation.isSuppressed or not operation.hasToolpath or operation.tool is None:
+                    continue
+                parameters = operation.tool.parameters
+                number = parameters.itemByName("tool_number").value.value
+                diameter = parameters.itemByName("tool_diameter")
+                key = (str(operation.tool.description).strip(),
+                       None if diameter is None else round(float(diameter.value.value), 4))
+                seen.setdefault(number, {}).setdefault(key, f"{key[0] or '?'}"
+                                                       + ("" if key[1] is None else f" ({key[1] * 10:g} mm)"))
+            except Exception:
+                continue  # an unreadable tool is no reason to ask
+    return [(number, list(tools.values())) for number, tools in sorted(seen.items()) if len(tools) > 1]
 
 
 def _broken_operations(setup) -> list:
@@ -228,7 +252,7 @@ def report_success(ui, outputs: list[Path]) -> None:
     elif links:
         files += "<p>" + Strings("{count} link moves are at cutting feed. Turn on Restore rapid moves to make them rapids.").format(count=links)
     msg = Strings("Wrote {count} file(s) to:<br>{folder}<p>{files}<p>Open the folder?").format(
-        count=len(outputs), folder=str(folder), files=files)
+        count=len(outputs), folder=escape(str(folder)), files=files)
     res = ui.messageBox(msg, config.CMD_NAME,
                         adsk.core.MessageBoxButtonTypes.YesNoButtonType,
                         adsk.core.MessageBoxIconTypes.InformationIconType)

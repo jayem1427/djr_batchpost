@@ -185,3 +185,19 @@ def test_generation_wait_pumps_events_and_times_out(env):
     with pytest.raises(TimeoutError):
         programs.Programs.CheckAndGenerateToolpath(env.cam.setups[0])
     assert calls
+
+
+# --- tool numbers ----------------------------------------------------------------
+
+@pytest.mark.parametrize("answer,posted", [("Cancel", False), ("OK", True)])
+def test_two_tools_with_one_number_are_reported(env, answer, posted):
+    ops = [env.op("Face", env.F.Tool(12, "3/8 FLAT")), env.op("Thread", env.F.Tool(12, "M6 thread mill"))]
+    result, err = env.post([env.setup("A", ops)], answers=[getattr(env, answer)])
+    assert err is None and "T12" in env.prompts[0] and "thread mill" in env.prompts[0]
+    assert bool(env.files()) is posted
+
+
+def test_the_same_tool_twice_is_not_reported(env):
+    ops = [env.op("Face", env.F.Tool(12, "3/8 FLAT")), env.op("Pocket", env.F.Tool(12, "3/8 FLAT"))]
+    result, err = env.post([env.setup("A", ops)])
+    assert err is None and result and env.prompts == []

@@ -160,6 +160,7 @@ class Program():
 
         try:
             Setups.Parse(tmpPath)
+            Setups.CheckAAxis()
         finally:
             try:
                 self._program.operations = originalOperations
@@ -191,6 +192,7 @@ class Program():
                 staging = Path(staging)
                 run_report.reset()
                 Setups.PlanOutputs(staging, safe_base_name(initialFileName), self.fileExtension)
+                Setups.CheckProgramEnds()
 
                 linksAtFeed = rapid_report.prepare(Setups.selected)
 

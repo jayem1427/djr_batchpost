@@ -35,6 +35,8 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
         self._bodyStartLine: int = -1
         self._rotationLine: int = -1
         self._tailStartLine: int = -1
+        self._programEndInBody: bool = False
+        self._movesA: bool = False
         self._rapidsAnalysis: dict[int, int] = {} # line number of rapid move start -> line number of rapid move end
         self._headerNote: Optional[str] = None  # comment for the header of the file this operation heads
 

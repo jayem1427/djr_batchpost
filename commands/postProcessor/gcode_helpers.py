@@ -19,7 +19,9 @@ def parse_code_list(raw: str | None) -> set[str]:
     """
     if not raw:
         return set()
-    return {line.strip().upper() for line in str(raw).splitlines() if line.strip()}
+    # One per line, but spaces, commas and leading zeros (M05) are accepted too.
+    return {re.sub(r"^([GM])0+(?=\d)", r"\1", token)
+            for token in re.split(r"[\s,;]+", str(raw).upper()) if token}
 
 
 def code_in_list(code: str, raw: str | None) -> bool:
@@ -40,10 +42,19 @@ def is_tail_gap_line(line: str) -> bool:
     These may appear inside an ending sequence (or after ``M30``) and must
     not cancel a trailing end-code run.
     """
-    stripped = line.strip()
-    if not stripped or is_percent_line(line):
-        return True
-    return stripped.startswith("(") and stripped.endswith(")")
+    return is_percent_line(line) or not strip_inline_comments(line).strip()
+
+
+# Comments LinuxCNC acts on; they must not be lost with the dropped header.
+_ACTIVE_COMMENT_RE = re.compile(
+    r"\(\s*(?:MSG|DEBUG|PRINT|LOG|LOGOPEN|LOGAPPEND|LOGCLOSE|PROBEOPEN|PROBECLOSE|ABORT)\b", re.IGNORECASE)
+
+
+def is_body_content(line: str) -> bool:
+    """True for code, or a comment that does something (``(MSG, ...)``)."""
+    if is_percent_line(line):
+        return False
+    return bool(strip_inline_comments(line).strip() or _ACTIVE_COMMENT_RE.search(line))
 
 
 _O_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*(?:<[^>]*>|\d+)\s*CALL\b", re.IGNORECASE)
@@ -52,6 +63,22 @@ _O_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*(?:<[^>]*>|\d+)\s*CALL\b", re.I
 def is_o_call_line(line: str) -> bool:
     """True for a LinuxCNC subroutine call, e.g. ``o<park_after_job> call``."""
     return bool(_O_CALL_RE.match(strip_inline_comments(line)))
+
+
+_PARK_CALL_RE = re.compile(r"^\s*(?:N\s*\d+\s*)?O\s*<[^>]*PARK[^>]*>\s*CALL\b", re.IGNORECASE)
+
+
+def is_park_call_line(line: str) -> bool:
+    """True for ``o<park_after_job> call``: part of the ending even without M9."""
+    return bool(_PARK_CALL_RE.match(strip_inline_comments(line)))
+
+
+_PROGRAM_END_RE = re.compile(r"M\s*0*(?:2|30)(?![0-9.])", re.IGNORECASE)
+
+
+def is_program_end_line(line: str) -> bool:
+    """True when the line holds M2 or M30."""
+    return bool(_PROGRAM_END_RE.search(strip_inline_comments(line)))
 
 
 def sanitize_comment_text(text: str) -> str:

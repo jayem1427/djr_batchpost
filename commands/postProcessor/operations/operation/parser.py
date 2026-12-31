@@ -3,13 +3,17 @@ from pathlib import Path
 
 from ...gcode_helpers import (
     code_in_list,
+    is_body_content,
     is_o_call_line,
+    is_park_call_line,
+    is_program_end_line,
     is_tail_gap_line,
     line_matches_end_codes,
     strip_inline_comments,
     update_trailing_end_sequence,
 )
 from ...line import Line
+from .rapidsParser import RapidsParser
 from ...settings.settings import Settings
 
 class OperationParser(Line):
@@ -56,6 +60,7 @@ class OperationParser(Line):
             line = operationFile.readline()
             self._toolCommentLine = -1
             self._tailStartLine = -1
+            self._bodyStartLine = -1
             lineNumber = -1
             inHeader = False
             processHeader = True
@@ -69,11 +74,32 @@ class OperationParser(Line):
                 if processHeader:
                     processHeader, inHeader = self._parseHeaderLine(line, lineNumber, inHeader)
                     processBody = not processHeader
+                    # The line that left the header may itself be code.
+                    if processBody and self._bodyStartLine == -1:
+                        self._parseBodyLine(line, lineNumber)
                 elif processBody:
                     self._parseBodyLine(line, lineNumber)
                 line = operationFile.readline()
         if self._bodyStartLine == -1:
             self._checkNoMotion(filePath)
+        self._programEndInBody = self._findProgramEnd(filePath)
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
+            self._movesA = any(
+                letter in "Aa" and float(value) != 0
+                for line in operationFile
+                for letter, value in RapidsParser.WORD_RE.findall(strip_inline_comments(line)))
+
+    def _findProgramEnd(self, filePath: Path) -> bool:
+        """M2/M30 in the part that is copied even when more operations follow."""
+        if self._bodyStartLine == -1:
+            return False
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
+            for row, line in enumerate(operationFile):
+                if row == self._tailStartLine:
+                    break
+                if row >= self._bodyStartLine and is_program_end_line(line):
+                    return True
+        return False
 
     def _checkNoMotion(self, filePath: Path):
         """
@@ -91,7 +117,9 @@ class OperationParser(Line):
 
     def _parseHeaderLine(self, line: str, lineNumber: int, inHeader: bool) -> tuple[bool, bool]:
         toolComment = OperationParser._TOOL_COMMENT_REG.search(line)
-        if toolComment: # We have found the tool comment line
+        # Only the tool list above the header end: an operation named "T1 face"
+        # has a comment after it that looks the same.
+        if toolComment and not inHeader:
             self._toolCommentLine = lineNumber
             return True, inHeader
         else:
@@ -152,11 +180,14 @@ class OperationParser(Line):
                         if aCode == 0.0:
                             # Found A-axis rotation move
                             self._rotationLine = lineNumber
-            if bodyMatch.group("T") is not None and self._bodyStartLine == -1:
+            # Anything that does something starts the body, not only the
+            # tool change: a manual NC stop or message may come first.
+            if self._bodyStartLine == -1 and (bodyMatch.group("T") is not None or is_body_content(line)):
                 # found body start
                 self._bodyStartLine = lineNumber
 
-            is_end = line_matches_end_codes(line, Settings.Get(Settings.END_CODES))
+            # A dry operation has no M9, so its ending starts at the park call.
+            is_end = line_matches_end_codes(line, Settings.Get(Settings.END_CODES)) or is_park_call_line(line)
             # A subroutine call (park after job) keeps an open end-code run
             # open, but doesn't start one.
             is_significant = (not is_end) and (not is_tail_gap_line(line)) and (not is_o_call_line(line))

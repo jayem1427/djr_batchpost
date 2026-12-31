@@ -127,7 +127,7 @@ class OperationBody(Line):
 
     def _matchLine(self, fileHandler: TextIO, line: str, row: int, rotationAngle: Optional[float], preserveRotation: Optional[bool] = False) -> bool:
         """Handle the A0 rotation moves of the post. True when the line is dealt with."""
-        if not (self._hasWord(line, "G", 0) and self._hasWord(line, "A", 0)):
+        if runtime_options.post_moves_a or not (self._hasWord(line, "G", 0) and self._hasWord(line, "A", 0)):
             return False
         # The rotation will always be 0 as the operations are always
         # generated one by one. There is a rotation added at the end making

@@ -113,6 +113,7 @@
 
       "G-code Blocks": "G-kodsblock",
       "Number of digits": "Antal siffror",
+      "TOOLTIP TEXT: Number of line digits": "Antal siffror i varje radnummer.",
       "TOOLTIP: Number of line digits": "Antal siffror för radnummer",
       "TOOLTIP TEXT: Numbering interval": "Specify the interval between sequence numbers (e.g., 5 for 005, 010 and so on).",
       "TOOLTIP: Line numbering interval": "Intervall för radnumrering",
@@ -271,6 +272,8 @@
     "it is your Downloads folder": "den är din hämtningsmapp",
     "it is your OneDrive folder": "den är din OneDrive-mapp",
     "it contains this add-in": "den innehåller detta tillägg",
+    "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.": "Operationen {name} har ett programslut (M2 eller M30) som skulle avsluta den sammanslagna filen för tidigt. Kontrollera \"End codes\" (M5, M9, M30, och M2 om din postprocessor skriver den). Inget skrevs.",
+    "The post already moves the A-axis in these operations. Turn off \"Rotate A-Axis between setups\" and post again. Nothing was written.": "Postprocessorn flyttar redan A-axeln i dessa operationer. Stäng av \"Rotate A-Axis between setups\" och posta igen. Inget skrevs.",
     "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.": "Inget skrevs: den postade utdatan var tom (är alla operationer undertryckta?). Befintliga filer är oförändrade.",
     "This output already exists ({count} files):<br>{files}": "Denna utdata finns redan ({count} filer):<br>{files}",
     "Overwrite them?": "Skriv över dem?",
@@ -279,6 +282,7 @@
     "is suppressed": "är undertryckt",
     "Nothing was posted. These setups can't be posted:<ul>{setups}</ul>": "Inget postades. Dessa Setups kan inte postas:<ul>{setups}</ul>",
     "These setups will NOT be posted:<ul>{setups}</ul>Continue with the others?": "Dessa Setups postas INTE:<ul>{setups}</ul>Fortsätta med de andra?",
+    "Different tools share a tool number:<ul>{tools}</ul>The machine will not stop to change between them. Post anyway?": "Olika verktyg har samma verktygsnummer:<ul>{tools}</ul>Maskinen stannar inte för byte mellan dem. Posta ändå?",
     "These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.": "Dessa operationer har ett fel eller saknar verktygsbana:<ul>{operations}</ul>Posta ändå? Utdatan kan sakna bearbetningar.",
     "1 link move is at cutting feed. Turn on Restore rapid moves to make it a rapid.": "1 länkförflyttning körs med skärmatning. Slå på Återställ snabba förflyttningar för att göra den till en snabbförflyttning.",
     "{count} link moves are at cutting feed. Turn on Restore rapid moves to make them rapids.": "{count} länkförflyttningar körs med skärmatning. Slå på Återställ snabba förflyttningar för att göra dem till snabbförflyttningar."
