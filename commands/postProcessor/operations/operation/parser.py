@@ -117,7 +117,9 @@ class OperationParser(Line):
 
     def _parseHeaderLine(self, line: str, lineNumber: int, inHeader: bool) -> tuple[bool, bool]:
         toolComment = OperationParser._TOOL_COMMENT_REG.search(line)
-        if toolComment: # We have found the tool comment line
+        # Only the tool list above the header end: an operation named "T1 face"
+        # has a comment after it that looks the same.
+        if toolComment and not inHeader:
             self._toolCommentLine = lineNumber
             return True, inHeader
         else:

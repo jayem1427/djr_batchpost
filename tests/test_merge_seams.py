@@ -119,3 +119,16 @@ def test_setup_rotation_is_refused_when_the_post_moves_a_itself(env):
                           settings={env.Settings.ROTATE_A_AXIS: True})
     assert error is not None and "A-axis" in str(error)
     assert env.files() == {}
+
+
+def test_operation_named_like_a_tool_comment(env):
+    text = merged(env, {"T1 face": HEADER + ["(T1 FACE)"] + CUT + END, "b": HEADER + CUT + END})
+    header = text[:text.index("(T1 face)")]
+    assert "(T1 FACE)" not in header
+    assert header.index("(T1  D=6.") < header.index("G21")
+
+
+def test_temporary_file_name_comment_is_dropped_whatever_its_case(env):
+    texts = {"a": ["%", "(@STEM@)"] + HEADER[1:] + CUT + END}
+    lines = code_lines(merged(env, texts))
+    assert lines[2] == "(MACHINE)"
