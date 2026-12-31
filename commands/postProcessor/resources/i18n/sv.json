@@ -259,5 +259,26 @@
       "Enter a file name.": "Ange ett filnamn.",
       "Include the folder, e.g. C:\\gcode\\part.": "Ange mappen, t.ex. C:\\gcode\\part.",
       "NC Program <b>{program}</b> is selected in the browser and will be used for every post in this document.<p>Close this dialog, then double-click the NC Program (or right-click > Edit) to change post settings such as the 4th axis. Post again when you're done.": "NC-programmet <b>{program}</b> är markerat i webbläsaren och används för varje efterbehandling i dokumentet.<p>Stäng dialogen, dubbelklicka sedan på NC-programmet (eller högerklicka > Redigera) för att ändra postinställningar som 4:e axeln. Efterbehandla igen när du är klar."
-    }
+    },
+  "Safe output": {
+    "\"Name must be numeric\" is on, but the file name '{name}' is not a number. Nothing was posted.": "\"Namnet måste vara numeriskt\" är på, men filnamnet '{name}' är inte ett tal. Inget postades.",
+    "Refusing to clear the output folder<br>{folder}<br>because {reason}. Nothing was posted or deleted. Choose another folder or turn off \"Clear output folder\".": "Utdatamappen<br>{folder}<br>rensas inte eftersom {reason}. Inget postades eller raderades. Välj en annan mapp eller stäng av \"Rensa utdatamappen\".",
+    "it is not a full path": "den inte är en fullständig sökväg",
+    "it is the root of a drive": "den är roten på en enhet",
+    "it is your home folder or a folder above it": "den är din hemmapp eller en mapp ovanför den",
+    "it is your Desktop folder": "den är ditt skrivbord",
+    "it is your Documents folder": "den är din dokumentmapp",
+    "it is your Downloads folder": "den är din hämtningsmapp",
+    "it is your OneDrive folder": "den är din OneDrive-mapp",
+    "it contains this add-in": "den innehåller detta tillägg",
+    "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.": "Inget skrevs: den postade utdatan var tom (är alla operationer undertryckta?). Befintliga filer är oförändrade.",
+    "This output already exists ({count} files):<br>{files}": "Denna utdata finns redan ({count} filer):<br>{files}",
+    "Overwrite them?": "Skriv över dem?",
+    "Clear output folder is on. This deletes {count} item(s) in:<br>{folder}<p>Continue?": "Rensa utdatamappen är på. Detta raderar {count} objekt i:<br>{folder}<p>Fortsätta?",
+    "has an error": "har ett fel",
+    "is suppressed": "är undertryckt",
+    "Nothing was posted. These setups can't be posted:<ul>{setups}</ul>": "Inget postades. Dessa Setups kan inte postas:<ul>{setups}</ul>",
+    "These setups will NOT be posted:<ul>{setups}</ul>Continue with the others?": "Dessa Setups postas INTE:<ul>{setups}</ul>Fortsätta med de andra?",
+    "These operations have an error or no toolpath:<ul>{operations}</ul>Post anyway? The output may be missing cuts.": "Dessa operationer har ett fel eller saknar verktygsbana:<ul>{operations}</ul>Posta ändå? Utdatan kan sakna bearbetningar."
+  }
 }
