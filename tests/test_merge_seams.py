@@ -56,3 +56,31 @@ def test_code_before_the_tool_change_is_kept(env, before):
 def test_a_message_before_the_tool_change_is_kept(env):
     text = merged(env, {"a": HEADER + CUT + END, "b": HEADER + ["(B)", "(MSG, check the vise)"] + CUT + END})
     assert "(MSG, check the vise)" in text
+
+
+def test_dry_operation_does_not_park_between_operations(env):
+    dry_end = ["N95 o<park_after_job> call", "N100 M30", "%"]
+    text = merged(env, {"a": HEADER + CUT + dry_end, "b": HEADER + CUT + END})
+    assert text.count("park_after_job") == 1
+    assert text.index("park_after_job") > text.index("(b)")
+
+
+@pytest.mark.parametrize("codes", ["M05\nM09\nM30", "M5, M9, M30", "m5 m9 m30"])
+def test_end_codes_are_read_leniently(env, codes):
+    end = ["M5", "M9", "M30", "%"]
+    text = merged(env, {"a": HEADER + CUT + end, "b": HEADER + CUT + end},
+                  settings={env.Settings.END_CODES: codes})
+    assert code_lines(text).count("M30") == 1 and code_lines(text).count("M9") == 1
+
+
+@pytest.mark.parametrize("end, codes", [(["M9", "M2", "%"], "M5\nM9\nM30"),
+                                        (["M9", "M30", "%"], "M5\nM9")])
+def test_a_program_end_in_the_middle_is_refused(env, end, codes):
+    files, error = posted(env, {"a": HEADER + CUT + end, "b": HEADER + CUT + end},
+                          settings={env.Settings.END_CODES: codes})
+    assert error is not None and "program end" in str(error)
+    assert env.files() == {}
+
+
+def test_single_operation_with_unlisted_end_code_still_posts(env):
+    assert "M2" in merged(env, {"a": HEADER + CUT + ["M2", "%"]})

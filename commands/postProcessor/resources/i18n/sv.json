@@ -271,6 +271,7 @@
     "it is your Downloads folder": "den är din hämtningsmapp",
     "it is your OneDrive folder": "den är din OneDrive-mapp",
     "it contains this add-in": "den innehåller detta tillägg",
+    "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.": "Operationen {name} har ett programslut (M2 eller M30) som skulle avsluta den sammanslagna filen för tidigt. Kontrollera \"End codes\" (M5, M9, M30, och M2 om din postprocessor skriver den). Inget skrevs.",
     "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.": "Inget skrevs: den postade utdatan var tom (är alla operationer undertryckta?). Befintliga filer är oförändrade.",
     "This output already exists ({count} files):<br>{files}": "Denna utdata finns redan ({count} filer):<br>{files}",
     "Overwrite them?": "Skriv över dem?",

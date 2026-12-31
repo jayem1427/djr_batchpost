@@ -251,6 +251,7 @@
     "it is your Downloads folder": "it is your Downloads folder",
     "it is your OneDrive folder": "it is your OneDrive folder",
     "it contains this add-in": "it contains this add-in",
+    "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.": "Operation {name} has a program end (M2 or M30) that would end the merged file early. Check \"End codes\" (M5, M9, M30, plus M2 if your post writes it). Nothing was written.",
     "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.": "Nothing was written: the posted output was empty (are all operations suppressed?). Existing files are unchanged.",
     "This output already exists ({count} files):<br>{files}": "This output already exists ({count} files):<br>{files}",
     "Overwrite them?": "Overwrite them?",

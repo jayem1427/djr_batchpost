@@ -35,6 +35,7 @@ class Operation(OperationParser, OperationHeader, OperationBody, OperationTail):
         self._bodyStartLine: int = -1
         self._rotationLine: int = -1
         self._tailStartLine: int = -1
+        self._programEndInBody: bool = False
         self._rapidsAnalysis: dict[int, int] = {} # line number of rapid move start -> line number of rapid move end
 
     def Append(self, operation: adsk.cam.Operation, index, hasTool: bool):

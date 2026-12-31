@@ -5,6 +5,8 @@ from ...gcode_helpers import (
     code_in_list,
     is_body_content,
     is_o_call_line,
+    is_park_call_line,
+    is_program_end_line,
     is_tail_gap_line,
     line_matches_end_codes,
     strip_inline_comments,
@@ -79,6 +81,19 @@ class OperationParser(Line):
                 line = operationFile.readline()
         if self._bodyStartLine == -1:
             self._checkNoMotion(filePath)
+        self._programEndInBody = self._findProgramEnd(filePath)
+
+    def _findProgramEnd(self, filePath: Path) -> bool:
+        """M2/M30 in the part that is copied even when more operations follow."""
+        if self._bodyStartLine == -1:
+            return False
+        with filePath.open("r", encoding="utf-8", errors="replace") as operationFile:
+            for row, line in enumerate(operationFile):
+                if row == self._tailStartLine:
+                    break
+                if row >= self._bodyStartLine and is_program_end_line(line):
+                    return True
+        return False
 
     def _checkNoMotion(self, filePath: Path):
         """
@@ -163,7 +178,8 @@ class OperationParser(Line):
                 # found body start
                 self._bodyStartLine = lineNumber
 
-            is_end = line_matches_end_codes(line, Settings.Get(Settings.END_CODES))
+            # A dry operation has no M9, so its ending starts at the park call.
+            is_end = line_matches_end_codes(line, Settings.Get(Settings.END_CODES)) or is_park_call_line(line)
             # A subroutine call (park after job) keeps an open end-code run
             # open, but doesn't start one.
             is_significant = (not is_end) and (not is_tail_gap_line(line)) and (not is_o_call_line(line))

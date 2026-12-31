@@ -191,6 +191,7 @@ class Program():
                 staging = Path(staging)
                 run_report.reset()
                 Setups.PlanOutputs(staging, safe_base_name(initialFileName), self.fileExtension)
+                Setups.CheckProgramEnds()
 
                 Setups.SetLineNumber(0)
                 Setups.WriteHeader()
